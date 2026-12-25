@@ -14,4 +14,14 @@ const JEUX = [
       return partie && partie.k > 0 ? `Zone ${partie.k + 1}` : '';
     },
   },
+  {
+    dossier: 'lune-nickel',
+    nom: 'Lune Nickel',
+    texte: 'Nettoie la Lune, de la brosse à dents au rouleau géant.',
+    decrit: 'Un astronaute pousse un grand balai dans la poussière de la Lune, entouré de robots araignées, avec la Terre dans le ciel',
+    progres() {
+      const partie = JSON.parse(localStorage.getItem('lune-nickel-1'));
+      return partie && partie.time > 5 ? `Zone ${partie.k + 1}` : '';
+    },
+  },
 ];

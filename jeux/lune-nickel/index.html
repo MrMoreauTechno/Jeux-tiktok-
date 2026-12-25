@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lune Nickel</title>
+<meta name="claude:search" content="Jeu 3D jouable au doigt ou au clavier : un astronaute nettoie la poussière de la Lune, d'abord à la brosse à dents, puis au balai, à la moto et avec un rouleau géant. On vend la poussière, on achète des robots araignées et une chaîne d'usine. Jeu de nettoyage satisfaisant, simulation et progression sans fin.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lune Nickel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05060d">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@600;800&family=Unbounded:wght@800&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#171929;--ink2:#262a42;--co:#ff5a48;--mi:#2fd9b0;--or:#ffd34d;--t:env(safe-area-inset-top);--r:env(safe-area-inset-right);--b:env(safe-area-inset-bottom);--l:env(safe-area-inset-left)}
+*{box-sizing:border-box;margin:0;min-width:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;overflow:hidden;position:fixed;inset:0;background:#05060d;touch-action:none;overscroll-behavior:none}
+body{font:600 16px/1.3 Figtree,system-ui,sans-serif;color:#fff}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+button,.btn{font:inherit;font-weight:800;color:inherit;border:0;cursor:pointer;pointer-events:auto;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.big{font-family:Unbounded,"Arial Black",sans-serif;font-weight:800}
+#hud{position:absolute;inset:0;pointer-events:none;transition:opacity .3s}
+#hud.off{opacity:0;visibility:hidden}
+.top{position:absolute;left:0;right:0;top:0;padding:calc(var(--t) + 10px) calc(var(--r) + 12px) 0 calc(var(--l) + 12px);display:flex;gap:8px;align-items:flex-start}
+.chip{background:#171929e8;border-radius:14px;height:46px;display:flex;align-items:center}
+#gear{width:46px;justify-content:center;flex:none}#gear svg{width:24px}
+#zone{flex:1;max-width:300px;position:relative;overflow:hidden;padding:0 12px;justify-content:space-between;gap:8px;font-size:14px;line-height:1.1}
+#zbar{position:absolute;inset:auto 0 0 0;height:6px;background:var(--mi);transform-origin:0 50%;transform:scaleX(0)}
+#zn{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:13px}
+#zp{font-size:17px;font-weight:800;white-space:nowrap}
+#cash{padding:0 13px 0 8px;gap:7px;font-size:17px;margin-left:auto;white-space:nowrap}
+#cash svg{width:28px;height:28px;flex:none}#cash.pop svg{animation:pop .18s}
+@keyframes pop{50%{transform:scale(1.25)}}
+#map{position:absolute;right:calc(var(--r) + 12px);top:calc(var(--t) + 66px);width:92px;height:92px;border-radius:50%;background:#171929;border:3px solid #171929}
+#fps{position:absolute;left:calc(var(--l) + 14px);top:calc(var(--t) + 66px);font-size:14px;background:#171929d0;border-radius:9px;padding:4px 9px;display:none}
+#goal{position:absolute;left:50%;top:calc(var(--t) + 172px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 48px);background:#171929e8;border-radius:16px;padding:10px 18px;font-size:17px;text-align:center;text-wrap:balance;transition:opacity .25s}
+#goal:empty{opacity:0}
+#goal.warn{background:var(--co);color:#1d0a08}
+.bas{position:absolute;left:calc(var(--l) + 14px);right:calc(var(--r) + 14px);bottom:calc(var(--b) + 16px);display:flex;justify-content:space-between;align-items:flex-end}
+#bag{display:flex;gap:11px;align-items:flex-end;background:#171929e8;border-radius:20px;padding:8px 14px 8px 8px}
+#tube{width:30px;height:84px;border-radius:12px;background:#3a4066;position:relative;overflow:hidden}
+#fill{position:absolute;inset:0;background:#c9ccda;transform-origin:50% 100%;transform:scaleY(0);border-radius:7px}
+#bag.full #fill{background:var(--co)}#bag.full #tube{animation:shake .4s 2}
+@keyframes shake{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+#tn{font-size:14px;display:block;background:var(--or);color:#2a2106;border-radius:7px;padding:2px 8px;width:max-content;margin-bottom:3px}
+#kg{font-size:23px;font-weight:800;line-height:1.1}#kg small{font-size:14px;display:block;font-weight:600}
+#beam{font-size:14px;color:#a9c8ff}
+.acts{display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+#jump{width:66px;height:66px;border-radius:50%;background:#171929e8;display:grid;place-items:center}#jump svg{width:32px}#jump:active,#shop:active{transform:scale(.93)}
+#shop{height:62px;border-radius:20px;background:var(--co);color:#1d0a08;padding:0 20px;font-size:19px;position:relative}
+#badge{position:absolute;top:-9px;right:-5px;min-width:27px;height:27px;border-radius:14px;background:var(--or);color:#2a2106;font-size:15px;display:grid;place-items:center;padding:0 6px}#badge:empty{display:none}
+#joy{position:absolute;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;background:#ffffff1c;border:3px solid #ffffff70;display:none;pointer-events:none}
+#joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#fff}
+.pop{position:absolute;left:0;top:0;font-size:22px;font-weight:800;color:var(--or);-webkit-text-stroke:5px #171929;paint-order:stroke fill;pointer-events:none;opacity:0;white-space:nowrap}
+#title{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:calc(var(--t) + 74px) 18px calc(var(--b) + 34px);transition:opacity .35s;pointer-events:none}
+#title.hide{opacity:0;visibility:hidden}
+h1{font-size:clamp(46px,15.5vw,104px);line-height:.92;letter-spacing:-.03em;text-shadow:0 4px 24px #0009}
+#title p{text-wrap:balance;font-size:18px;margin-top:14px;text-shadow:0 1px 6px #000}
+#go{background:var(--co);color:#1d0a08;border-radius:22px;font-size:25px;padding:17px 44px}
+#how{font-size:15px;margin-top:14px;text-shadow:0 1px 6px #000}
+#home{position:absolute;left:calc(var(--l) + 12px);top:calc(var(--t) + 10px);width:46px;justify-content:center;pointer-events:auto}#home svg{width:24px}
+.solo #home,.solo #hub{display:none}
+.pan{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;background:#05060dc0;z-index:5}
+.pan.show{display:flex}
+.card{background:var(--ink);width:100%;max-width:620px;max-height:calc(100% - var(--t) - 40px);border-radius:26px 26px 0 0;display:flex;flex-direction:column;overflow:hidden}
+.card>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 10px 20px;font-size:21px}
+.x{width:44px;height:44px;border-radius:14px;background:var(--ink2);font-size:0;position:relative}.x::before,.x::after{content:"";position:absolute;left:12px;top:20px;width:20px;height:4px;border-radius:2px;background:#fff;transform:rotate(45deg)}.x::after{transform:rotate(-45deg)}
+.tabs{display:flex;gap:6px;padding:0 16px 12px}
+.tabs button{flex:1;min-height:44px;border-radius:13px;background:var(--ink2);padding:0 4px;font-size:15px}
+.tabs button[aria-selected=true],.opts button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.scr{overflow-y:auto;touch-action:pan-y;padding:0 16px calc(var(--b) + 20px);-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.it{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:13px;align-items:center;padding:10px 0;border-top:2px solid var(--ink2)}
+.it img,.it .ic{width:84px;height:84px;border-radius:18px;background:#3a4066;display:grid;place-items:center;font-size:34px;font-weight:800}
+.it .ic svg{width:46px;height:46px}
+.it b{font-size:17px;font-weight:800;display:block;line-height:1.15}.it small{font-size:14px;display:block;color:#c3c8dc;margin-top:3px}.it em{font-style:normal;color:var(--mi)}
+.it button{min-width:86px;min-height:48px;border-radius:15px;background:var(--or);color:#2a2106;font-size:16px;padding:0 11px}
+.it button:disabled{background:var(--ink2);color:#a5abc4}.it button.on{background:var(--mi);color:#04261d}
+.it.hid{opacity:.55}
+h3{font-size:17px;font-weight:800;margin:14px 0 8px}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.opts.two{grid-template-columns:1fr 1fr}
+.opts button,.row{min-height:46px;border-radius:13px;background:var(--ink2);font-size:15px;padding:4px}
+.row{display:grid;place-items:center;width:100%;margin-top:8px}
+.note{font-size:14px;line-height:1.45;color:#c3c8dc;margin-top:12px}
+#win{align-items:center;padding:16px}#win .card{border-radius:28px;max-width:420px;text-align:center;padding:22px 20px;overflow:auto;max-height:100%}
+#win h2{font-size:29px;line-height:1.1}#win canvas{width:min(60vw,240px);aspect-ratio:1;margin:14px auto}#win p{margin-top:6px}
+#next{background:var(--co);color:#1d0a08;border-radius:18px;min-height:58px;font-size:20px;margin-top:18px;width:100%}
+#fade{position:absolute;inset:0;background:#05060d;opacity:0;pointer-events:none;transition:opacity .4s;z-index:6}#fade.on{opacity:1}
+#err{position:absolute;inset:auto 16px 40%;background:var(--ink);border-radius:16px;padding:18px;text-align:center;display:none;z-index:9}
+@media(orientation:landscape) and (max-height:540px){#goal{top:calc(var(--t) + 66px);max-width:46%}#title{padding-top:calc(var(--t) + 26px);padding-bottom:calc(var(--b) + 18px)}h1{font-size:58px}h1 br{display:none}#title p{margin-top:4px}#jump{width:58px;height:58px}#tube{height:74px}#go{padding:12px 36px}#win .card{max-width:620px}#win canvas{width:130px;float:left;margin:0 18px 0 0}}
+@media(min-width:900px){#goal{top:calc(var(--t) + 76px)}#map{width:130px;height:130px}.card{border-radius:26px;margin-bottom:24px}}
+@media(prefers-reduced-motion:reduce){#cash.pop svg,#bag.full #tube{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="pops"></div>
+<div id="hud" class="off">
+  <div class="top">
+    <button id="gear" class="chip" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="3"><path d="M3 7h8M19 7h2M3 17h2M13 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button>
+    <div id="zone" class="chip"><span id="zn"></span><span id="zp">0 %</span><div id="zbar"></div></div>
+    <div id="cash" class="chip"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#c98a12"/><circle cx="16" cy="15" r="14" fill="#ffd34d"/><path d="M20.500 7.500a9 9 0 1 0 3.300 12.300A8 8 0 0 1 20.500 7.500z" fill="#c98a12"/></svg><span id="money">0</span></div>
+  </div>
+  <canvas id="map" width="128" height="128" aria-label="Carte de la zone"></canvas>
+  <div id="fps"></div>
+  <div id="goal" role="status"></div>
+  <div class="bas">
+    <div id="bag"><div id="tube"><div id="fill"></div></div><div><span id="tn"></span><div id="kg"></div><div id="beam"></div></div></div>
+    <div class="acts"><button id="jump" aria-label="Sauter"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l7-8 7 8M12 6v14"/></svg></button><button id="shop">Boutique<span id="badge"></span></button></div>
+  </div>
+</div>
+<div id="joy"><i></i></div>
+<div id="title">
+  <a id="home" class="chip" href="../../index.html" aria-label="Retour au hub de jeux"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round"><path d="M4 11l8-7 8 7v9H4z"/></svg></a>
+  <div><h1 class="big">Lune<br> Nickel</h1><p>38 millions de km² à nettoyer. Et une brosse à dents.</p></div>
+  <div><button id="go">Au travail</button><div id="how">Glisse ton doigt pour avancer, un 2e doigt pour regarder autour</div></div>
+</div>
+<div id="store" class="pan"><div class="card"><header><span class="big">Boutique</span><button class="x" data-close aria-label="Fermer">Fermer</button></header>
+  <div class="tabs" role="tablist"><button role="tab" data-t="outils">Outils</button><button role="tab" data-t="combi">Combi</button><button role="tab" data-t="robots">Robots</button><button role="tab" data-t="usine">Usine</button></div><div id="list" class="scr"></div></div></div>
+<div id="set" class="pan"><div class="card"><header><span class="big">Réglages</span><button class="x" data-close aria-label="Fermer">Fermer</button></header><div class="scr">
+  <h3>Vue</h3><div id="gv" class="opts two"></div>
+  <h3>Qualité graphique</h3><div id="gq" class="opts"></div>
+  <h3>Images par seconde</h3><div id="gf" class="opts"></div>
+  <button id="gdyn" class="row"></button><button id="gshow" class="row"></button>
+  <p class="note">Sur iPhone, Safari bloque les jeux à 60. Pour 120 sur un iPhone Pro : Réglages, Apps, Safari, Avancé, Feature Flags, désactive « Prefer Page Rendering Updates near 60fps », puis relance Safari.</p>
+  <h3>Son</h3><div class="opts two"><button id="sfx">Effets</button><button id="mus">Musique</button></div>
+  <div id="hub"><h3>Hub</h3><a class="btn row" href="../../index.html">Retour au hub de jeux</a></div>
+  <h3>Partie</h3><button id="reset" class="row">Tout recommencer</button>
+</div></div></div>
+<div id="win" class="pan"><div class="card"><h2 class="big">Zone nickel !</h2><canvas id="moon" width="480" height="480" role="img" aria-label="La Lune, avec tes zones propres en blanc"></canvas><p id="w1"></p><p id="w2"></p><button id="next">Zone suivante</button></div></div>
+<div id="fade"></div>
+<div id="err">Ce jeu a besoin de la 3D (WebGL 2). Mets à jour ton navigateur ou essaie sur un autre appareil.</div>
+<script>
+if (!location.pathname.includes('/jeux/')) document.body.classList.add('solo'); // copie du jeu hébergée seule : pas de hub où revenir
+if (matchMedia('(hover:hover) and (pointer:fine)').matches) document.getElementById('how').textContent = 'Flèches ou ZQSD pour avancer, Espace pour sauter, souris pour regarder autour';
+</script>
+<script type="module">
+import('./js/main.js').catch(e=>{console.error(e);document.getElementById('err').style.display='block'});
+</script>
+</body>
+</html>
