@@ -24,7 +24,7 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-ac
 #cash svg{width:40px;height:30px}
 #prog{flex:1;max-width:240px;overflow:hidden;position:relative;justify-content:center;font-size:17px}
 #bar{position:absolute;inset:0 auto 0 0;width:0;background:#ffc93c;transition:width .25s}
-#ptxt{position:relative;white-space:nowrap}
+#ptxt,#pz{white-space:nowrap}
 button{font:inherit;cursor:pointer;pointer-events:auto}
 #gear{width:44px;padding:0;justify-content:center;flex:none}
 #gear svg{width:28px;height:28px}
@@ -43,19 +43,24 @@ button{font:inherit;cursor:pointer;pointer-events:auto}
 #goal{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 72px);transform:translateX(-50%);background:#26313de0;border-radius:20px;padding:8px 16px;font-size:18px;white-space:nowrap;pointer-events:none}
 #joy{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:#ffffff2e;border:3px solid #ffffff90;display:none;pointer-events:none}
 #joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #0004}
-#title{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 130px) 16px calc(env(safe-area-inset-bottom) + 44px);pointer-events:none;transition:opacity .35s;text-align:center}
+#title{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 130px) 16px calc(env(safe-area-inset-bottom) + 84px);pointer-events:none;transition:opacity .35s;text-align:center}
 @media(orientation:landscape) and (max-height:520px){#title{padding-top:calc(env(safe-area-inset-top) + 112px);padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}h1{font-size:52px}#hint{font-size:17px;padding:8px 16px}}
 #title.hide{opacity:0}
 h1{font-weight:400;font-size:clamp(56px,17vw,92px);line-height:.86;color:#ffc93c;-webkit-text-stroke:10px #26313d;paint-order:stroke fill;transform:rotate(-4deg);filter:drop-shadow(0 6px 0 #26313d)}
 h1 span{display:block;color:#fff}
 #hint{font-size:22px;background:#26313de0;padding:12px 20px;border-radius:24px}
 #hint small{display:block;font-size:15px;opacity:.85;margin-top:3px}
-#win{position:absolute;inset:0;display:none;place-items:center;background:#1b2530a8;padding:20px}
-#win.show{display:grid}
-#win div{background:#fff;color:#26313d;border:4px solid #26313d;border-radius:26px;padding:28px 26px;text-align:center;max-width:340px;box-shadow:0 8px 0 #26313d}
-#win h2{font-weight:400;font-size:36px;line-height:1.05;margin-bottom:10px}
-#win p{font-size:19px;margin-bottom:20px}
-#again{background:#46c44c;color:#fff;border:3px solid #26313d;border-radius:16px;padding:12px 28px;font-size:24px;box-shadow:0 5px 0 #26313d}
+#gauge{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);width:min(46vw,210px);height:34px;transform:translateX(-50%);border:3px solid #26313d;border-radius:18px;background:#ffffffd0;overflow:hidden;box-shadow:0 4px 0 #26313d;pointer-events:none}
+#gz{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0)}
+#gauge span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;-webkit-text-stroke:4px #26313d;paint-order:stroke fill;font-size:18px}
+#gauge.on{animation:tb .35s infinite alternate}@keyframes tb{to{transform:translateX(-50%) scale(1.09)}}
+#labo{position:absolute;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 14px);gap:6px;padding:0 12px 0 8px;font-size:22px;height:48px}
+#labo svg{width:28px;height:28px}#labo.hot{background:#c9f7b8}
+#labn{font-size:20px}#labl{list-style:none;padding:0;margin-top:10px}
+#labl li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:2px solid #e3e8ec;font-size:18px}
+#labl small{display:block;font:14px/1.3 system-ui,sans-serif;color:#46525f}
+#labl button{min-width:76px;background:#7fe08a;flex:none}#labl button:disabled{background:#e3e8ec;color:#6d7985;border-color:#a9b3bd}
+#pz{font-size:12px;display:block;line-height:1.1;overflow:hidden;text-overflow:ellipsis}#pc{position:relative;text-align:center;min-width:0;padding:0 6px;line-height:1.1}#prog{min-width:0}
 #err{position:absolute;inset:auto 16px 40%;background:#26313d;border-radius:16px;padding:18px;text-align:center;display:none}
 </style>
 </head>
@@ -63,7 +68,7 @@ h1 span{display:block;color:#fff}
 <canvas id="c"></canvas>
 <div class="hud">
   <button id="gear" class="box" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="#26313d" stroke-linecap="round"><circle cx="12" cy="12" r="5.600" stroke-width="4"/><path stroke-width="4" d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg></button>
-  <div id="prog" class="box"><div id="bar"></div><span id="ptxt"></span></div>
+  <div id="prog" class="box"><div id="bar"></div><div id="pc"><span id="pz"></span><span id="ptxt"></span></div></div>
   <div id="cash" class="box"><svg viewBox="0 0 40 30"><g stroke="#1d5a25" stroke-width="2.4"><rect x="6" y="3" width="31" height="17" rx="3" fill="#36a544"/><rect x="2" y="9" width="31" height="17" rx="3" fill="#5fdc62"/><circle cx="17.500" cy="17.500" r="4.500" fill="#c9f7b8"/></g></svg><span id="money">0</span></div>
 </div>
 <div id="goal"></div>
@@ -73,12 +78,15 @@ h1 span{display:block;color:#fff}
 <div id="set" class="pan"><div class="card">
   <header>Réglages<button id="setx" aria-label="Fermer">Fermer</button></header>
   <div class="tabs" role="tablist"><button role="tab" data-tab="tg" aria-selected="true">Graphismes</button><button role="tab" data-tab="ts" aria-selected="false">Son</button><button role="tab" data-tab="tp" aria-selected="false">Partie</button></div>
-  <section id="tg"><h3>Qualité</h3><div id="gq" class="opts"></div><h3>Images par seconde</h3><div id="gf" class="opts"></div><h3>Compteur</h3><button id="gshow"></button>
-  <p>Auto baisse la qualité tout seul si le jeu rame. Sur iPhone, Safari limite les jeux à 60 images par seconde. Pour débloquer 120 sur un iPhone Pro : Réglages, Apps, Safari, Avancé, Feature Flags, puis désactive « Prefer Page Rendering Updates near 60fps » et relance Safari.</p></section>
+  <section id="tg"><h3>Qualité</h3><div id="gq" class="opts"></div><h3>Images par seconde</h3><div id="gf" class="opts"></div><h3>Options</h3><div class="opts" style="grid-template-columns:1fr"><button id="gdyn"></button><button id="gshow"></button></div>
+  <p>La résolution dynamique réduit un peu la netteté quand il y a du monde, pour garder le jeu fluide. Auto choisit aussi la qualité tout seul. Sur iPhone, Safari limite les jeux à 60 images par seconde. Pour débloquer 120 sur un iPhone Pro : Réglages, Apps, Safari, Avancé, Feature Flags, puis désactive « Prefer Page Rendering Updates near 60fps » et relance Safari.</p></section>
   <section id="ts" hidden><h3>Effets sonores</h3><button id="mute"></button></section>
   <section id="tp" hidden><h3>Recommencer à zéro</h3><button id="reset">Effacer ma partie</button></section>
 </div></div>
-<div id="win"><div><h2>Tout est vendu !</h2><p id="wtxt"></p><button id="again">Rejouer</button></div></div>
+<div id="gauge"><div id="gz"></div><span>Turbo</span></div>
+<button id="labo" class="box" aria-label="Ouvrir le labo"><svg viewBox="0 0 24 24"><path d="M12 2l3 6.600 7 .8-5.200 4.900 1.400 7.200L12 17.900 5.800 21.500l1.400-7.200L2 9.400l7-.8z" fill="#ffc93c" stroke="#26313d" stroke-width="2" stroke-linejoin="round"/></svg><span id="stars">0</span></button>
+<div id="lab" class="pan"><div class="card"><header>Labo<button id="labx" aria-label="Fermer">Fermer</button></header><div id="labn"></div><ul id="labl"></ul>
+  <p>Chaque zone vidée rapporte 1 étoile, plus 1 si tu aspires assez de fluide et 1 si tu achètes la machine et le 2e tapis.</p></div></div>
 <div id="err">Ce jeu a besoin de la 3D (WebGL). Mets à jour ton navigateur ou essaie sur un autre appareil.</div>
 <script type="module">
 import('./js/main.js').catch(e=>{console.error(e);document.getElementById('err').style.display='block'});

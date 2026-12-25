@@ -2,9 +2,15 @@
 import * as T from '../lib/three.module.min.js';
 import { RoundedBoxGeometry } from '../lib/RoundedBoxGeometry.js';
 
+// Ombres douces à 5 lectures au lieu de 17 par pixel.
+{ const C = T.ShaderChunk, k = 'shadowmap_pars_fragment', t = C[k], a = t.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = t.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )');
+  if (a > 0 && b > a && t.slice(a, b).includes('texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z )')) C[k] = t.slice(0, a) + `#if defined( SHADOWMAP_TYPE_PCF )
+    vec2 px = vec2( 1.0 ) / shadowMapSize * shadowRadius;
+    shadow = ( texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( .9, .35 ) * px, shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( -.35, .9 ) * px, shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( -.9, -.35 ) * px, shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( .35, -.9 ) * px, shadowCoord.z ) ) * .2;
+  ` + t.slice(b); else console.info('ombres : filtre par défaut'); }
 export const mats = {};
 export function initMaterials() {
-  mats.main = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, envMapIntensity: 0.35 });
+  mats.main = new T.MeshLambertMaterial({ vertexColors: true }); // éclairage simple : bien moins cher par pixel
   mats.shiny = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.1 });
   mats.glass = new T.MeshStandardMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.34, roughness: 0.06, metalness: 0.1, envMapIntensity: 1.6, depthWrite: false });
   mats.outline = outlineMat(0.032);
@@ -81,17 +87,20 @@ export class Batch {
   geo(g) { this.m.geometry = g; if (this.m.userData.o) this.m.userData.o.geometry = g; }
 }
 // --- marchandises (toutes : 1 x 0.32 x 0.8) --------------------------------
-export function goodsGeo(kind) {
+export function goodsGeo(kind, [a, b]) {
+  if (kind === 'barrel') return merge([part(cyl(0.36, 0.36, 0.29, 12), a), part(cyl(0.385, 0.385, 0.05, 12), b, [0, 0.08, 0]), part(cyl(0.385, 0.385, 0.05, 12), b, [0, -0.08, 0]), part(cyl(0.07, 0.07, 0.03, 6), '#3a3f48', [0.18, 0.155, 0])]);
+  if (kind === 'jar') return merge([part(rbox(0.7, 0.24, 0.7, 0.1, 1), a, [0, -0.04, 0]), part(cyl(0.27, 0.27, 0.09, 10), '#f6efe0', [0, 0.12, 0]), part(bx(0.36, 0.12, 0.02), b, [0, -0.04, 0.355])]);
+  if (kind === 'cube') return merge([part(rbox(0.78, 0.31, 0.7, 0.07, 1), a), part(bx(0.5, 0.02, 0.42), b, [0, 0.155, 0])]);
+  if (kind === 'disc') return merge([part(cyl(0.4, 0.42, 0.24, 14), a), part(cyl(0.24, 0.24, 0.05, 12), b, [0, 0.13, 0])]);
   if (kind === 'can') {
-    const R = '#e2303a', D = '#b81d2b';
+    const R = a, D = b;
     return merge([part(rbox(0.94, 0.3, 0.72, 0.08, 1), R), part(bx(0.86, 0.05, 0.1), D, [0, 0.145, 0], [0, 0.62, 0]),
       part(bx(0.86, 0.05, 0.1), D, [0, 0.145, 0], [0, -0.62, 0]),
       part(cyl(0.07, 0.07, 0.1, 6), '#ffd05a', [0.36, 0, 0.38], [Math.PI / 2, 0, 0]), part(bx(0.4, 0.09, 0.09), D, [-0.16, 0, 0.4])]);
   }
   if (kind === 'gem') return merge([
-    part(new T.OctahedronGeometry(0.42), '#c04bff', [0, 0, 0], [0, 0.3, 0], [1.1, 0.42, 0.9]),
-    part(new T.OctahedronGeometry(0.2), '#ec9bff', [0.3, 0.02, 0.2], [0, 0.8, 0], [1, 0.7, 1])]);
-  const [a, b] = kind === 'gold' ? ['#ffc21f', '#ffe27a'] : ['#b9c6d6', '#e8f0f8'];
+    part(new T.OctahedronGeometry(0.42), a, [0, 0, 0], [0, 0.3, 0], [1.1, 0.42, 0.9]),
+    part(new T.OctahedronGeometry(0.2), b, [0.3, 0.02, 0.2], [0, 0.8, 0], [1, 0.7, 1])]);
   const g = new T.BoxGeometry(0.96, 0.3, 0.66), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setXYZ(i, p.getX(i) * 0.82, p.getY(i), p.getZ(i) * 0.7);
   g.computeVertexNormals();
@@ -129,8 +138,8 @@ export function makePlayer() {
 // --- décor -----------------------------------------------------------------
 export const logGeo = () => merge([part(cyl(0.225, 0.235, 1.25, 8, true), '#d98548', [0, 0.625, 0]), part(cyl(0.2, 0.226, 0.09, 8), '#ffe2a6', [0, 1.29, 0])]);
 export const postGeo = () => merge([part(cyl(0.34, 0.36, 2.2, 12), '#d98548', [0, 1.1, 0]), part(cyl(0.3, 0.34, 0.12, 12), '#ffe2a6', [0, 2.25, 0])]);
-export const treeGeo = () => merge([part(cyl(0.18, 0.24, 0.7, 5, true), '#8a5a3c', [0, 0.3, 0]),
-  part(new T.ConeGeometry(1.08, 1.35, 8), '#3f9a55', [0, 1.05, 0]), part(new T.ConeGeometry(0.86, 1.2, 8), '#4fb164', [0, 1.75, 0]), part(new T.ConeGeometry(0.6, 1.05, 8), '#6ccb78', [0, 2.45, 0])]);
+export const treeGeo = c => merge([part(cyl(0.18, 0.24, 0.7, 5, true), '#8a5a3c', [0, 0.3, 0]),
+  part(new T.ConeGeometry(1.08, 1.35, 8), c[0], [0, 1.05, 0]), part(new T.ConeGeometry(0.86, 1.2, 8), c[1], [0, 1.75, 0]), part(new T.ConeGeometry(0.6, 1.05, 8), c[2], [0, 2.45, 0])]);
 export function rockGeo(color) {
   const g = new T.IcosahedronGeometry(0.85, 0), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (y > 0.3 ? 0.82 : 1.05), y > 0.6 ? 0.68 : y, p.getZ(i) * (y > 0.3 ? 0.82 : 1.05)); }
@@ -153,16 +162,16 @@ export function makeCounter(locked) {
   return g;
 }
 const bolt = () => { const s = new T.Shape(); [[0.1, 0.6], [-0.32, -0.08], [-0.02, -0.08], [-0.14, -0.6], [0.34, 0.14], [0.03, 0.14], [0.26, 0.6]].forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return new T.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: false }); };
-export function makeMachine(k, lvl, def) {
+export function makeMachine(lvl, def) {
   const g = new T.Group(), B = '#3d9fe6', L = '#7ad3ff', D = '#27507f';
-  const liq = new T.MeshStandardMaterial({ color: def.liquid[0], roughness: 0.15, envMapIntensity: 1.3, emissive: def.liquid[0], emissiveIntensity: k ? 0.5 : 0.1 });
+  const liq = new T.MeshStandardMaterial({ color: def.liquid[0], roughness: 0.15, envMapIntensity: 1.3, emissive: def.liquid[0], emissiveIntensity: def.k ? 0.45 : 0.1 });
   const glass = (geo, y) => { const m = new T.Mesh(geo, mats.glass); m.position.y = y; m.renderOrder = 3; g.add(m); return m; };
-  if (k === 0 && lvl === 1) {
+  if (def.pump && lvl === 1) {
     g.add(solid([part(cyl(1.12, 1.22, 0.4, 24), L, [0, 0.2, 0]), part(cyl(0.95, 0.98, 0.12, 24), B, [0, 0.44, 0])]));
     g.add(solid([part(cyl(0.42, 0.55, 0.22, 16), B, [0, 2.75, 0]), part(cyl(0.26, 0.26, 0.12, 14), '#dff5ff', [0, 2.9, 0])]));
     const d = new T.LatheGeometry([[0.88, 0], [0.88, 1.35], [0.82, 1.75], [0.62, 2.05], [0.4, 2.2]].map(p => new T.Vector2(...p)), 24); glass(d, 0.5);
     g.userData.liq = new T.Mesh(cyl(0.78, 0.78, 1.6, 20).translate(0, 0.8, 0), liq); g.userData.liq.position.y = 0.5;
-  } else if (k === 0) {
+  } else if (def.pump) {
     g.add(solid([...[0, 1, 2, 3].map(i => part(cyl(0.2, 0.26, 0.8, 10), B, [Math.cos(i * 1.57 + 0.8) * 0.85, 0.4, Math.sin(i * 1.57 + 0.8) * 0.85])), part(tor(1.52, 0.13, 8, 32), B, [0, 1.75, 0], [Math.PI / 2, 0, 0]), part(cyl(0.45, 0.6, 0.25, 16), L, [0, 3.3, 0]), part(cyl(0.28, 0.28, 0.14, 14), '#e9f9ff', [0, 3.47, 0])]));
     glass(sph(1.55, 26, 18), 1.85);
     g.userData.liq = new T.Mesh(sph(1.36, 22, 14).translate(0, 1.36, 0), liq); g.userData.liq.position.y = 0.49;
@@ -206,21 +215,26 @@ export function makeBelt(pts) {
 }
 // --- liquide et barrage vitré ----------------------------------------------
 const bulgeGLSL = 'float bulge(float z){return uB*cos(z/7.0*1.5708);}';
+export const LX = 45, LZ = 37; // grille de la surface
 export function makeLiquid(def, w) {
-  const u = { uT: { value: 0 }, uB: { value: 0 }, uA: { value: new T.Color(def.liquid[0]) }, uC: { value: new T.Color(def.liquid[1]) }, uG: { value: new T.Color(def.liquid[2]) }, uHot: { value: 0 } };
+  const u = { uT: { value: 0 }, uB: { value: 0 }, uA: { value: new T.Color(def.liquid[0]) }, uC: { value: new T.Color(def.liquid[1]) }, uG: { value: new T.Color(def.liquid[2]) }, uHot: { value: 0 }, uV: { value: new T.Vector3(w / 2, def.L.MZ, 0) } };
   const m = new T.ShaderMaterial({ uniforms: u,
-    vertexShader: `uniform float uT,uB;varying vec3 vP;${bulgeGLSL}
-      void main(){vec3 p=position;p.x+=bulge(p.z)*smoothstep(${(-w / 2).toFixed(1)},${(w / 2).toFixed(1)},p.x);p.y+=sin(p.x*.8+uT*1.3)*.05+sin(p.z*1.1-uT)*.05;vP=p;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader: `uniform float uT,uHot;uniform vec3 uA,uC,uG;varying vec3 vP;
+    vertexShader: `uniform float uT,uB;attribute vec3 wv;varying vec3 vP;varying vec2 vG;${bulgeGLSL}
+      void main(){vec3 p=position;vP=p;p.x+=bulge(p.z)*smoothstep(${(-w / 2).toFixed(1)},${(w / 2).toFixed(1)},p.x);float a=p.x*.8+uT*1.3,b=p.z*1.1-uT;p.y+=wv.x+(sin(a)+sin(b))*.05;vG=wv.yz*1.35+vec2(cos(a)*.04,cos(b)*.055);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    fragmentShader: `uniform float uT,uHot;uniform vec3 uA,uC,uG,uV;varying vec3 vP;varying vec2 vG;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-      float f(vec2 p){return n(p)*.6+n(p*2.1+3.)*.3+n(p*4.3)*.1;}
-      void main(){vec2 p=vP.xz*.32;vec2 q=vec2(f(p+uT*.06),f(p+4.-uT*.05));float a=f(p*1.3+q*2.2+uT*.04);
-        vec3 c=mix(uA,uC,smoothstep(.3,.75,a));float r=1.-abs(2.*f(p*1.6+q*3.-uT*.05)-1.);c+=uG*smoothstep(.93,1.,r)*.55;
+      float f(vec2 p){return n(p)*.65+n(p*2.1+3.)*.35;}
+      void main(){vec2 c0=vP.xz-uV.xy;float rr=length(c0),an=uV.z*exp(-rr*.5)*4.5;float cs=cos(an),sn=sin(an);vec2 p=(uV.xy+mat2(cs,-sn,sn,cs)*c0)*.32;
+        vec2 q=vec2(f(p+uT*.06),f(p+4.-uT*.05));float a=f(p*1.3+q*2.2+uT*.04);
+        vec3 c=mix(uA,uC,smoothstep(.3,.75,a));float sp=sin(atan(c0.y,c0.x)*3.+log(rr+.15)*7.+uT*5.);c+=(uG-uA)*sp*uV.z*.2*smoothstep(4.6,.6,rr);float r=1.-abs(2.*n(p*1.6+q*3.-uT*.05)-1.);c+=uG*smoothstep(.92,1.,r)*.3;
+        vec3 N=normalize(vec3(-vG.x-(q.x-.5)*.3,1.,-vG.y-(q.y-.5)*.3)),L=normalize(vec3(-.42,.85,.32)),V=normalize(vec3(.27,.8,.53));
+        c*=.62+.5*max(dot(N,L),0.);c+=uG*pow(max(dot(N,normalize(L+V)),0.),90.)*1.1;c+=mix(uG,vec3(.75,.88,1.),.5)*pow(1.-max(dot(N,V),0.),3.)*.9;c*=1.-uV.z*.55*smoothstep(1.1,.1,rr);
         c=mix(c,vec3(1.,.35,.05),uHot*.6*smoothstep(.35,.7,a));gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }` });
-  const mesh = new T.Mesh(new T.PlaneGeometry(w, 14, 30, 16).rotateX(-Math.PI / 2), m); mesh.userData.u = u; return mesh;
+  const g = new T.PlaneGeometry(w, 14, LX - 1, LZ - 1).rotateX(-Math.PI / 2), at = new T.BufferAttribute(new Float32Array(LX * LZ * 3), 3); at.setUsage(T.DynamicDrawUsage); g.setAttribute('wv', at);
+  const mesh = new T.Mesh(g, m); mesh.userData.u = u; mesh.userData.wv = at; return mesh;
 }
 export function makeDam() {
   const u = { uB: { value: 0 }, uR: { value: 0 } };
@@ -231,4 +245,15 @@ export function makeDam() {
       #include <colorspace_fragment>
     }` });
   const mesh = new T.Mesh(new T.BoxGeometry(0.22, 1.75, 14, 1, 4, 30), m); mesh.userData.u = u; mesh.renderOrder = 2; return mesh;
+}
+
+export function makeDrone() {
+  const g = new T.Group(), rot = []; g.add(solid([part(rbox(0.5, 0.26, 0.5, 0.1, 1), '#ffd23c'), part(sph(0.13, 8, 6), '#2f9be0', [0, -0.02, 0.24]), part(bx(1.05, 0.06, 0.1), '#4a525e', [0, 0.06, 0], [0, 0.78, 0]), part(bx(1.05, 0.06, 0.1), '#4a525e', [0, 0.06, 0], [0, -0.78, 0]), part(tor(0.17, 0.05, 5, 10), '#e2303a', [0, -0.24, 0], [0, 0, 0])]));
+  for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const r = new T.Mesh(new T.BoxGeometry(0.5, 0.02, 0.07), new T.MeshBasicMaterial({ color: 0xf2f6fa })); r.position.set(x * 0.37, 0.16, z * 0.37); g.add(r); rot.push(r); }
+  g.userData.rot = rot; return g;
+}
+
+export function makeKiosk() { // quai de vente des anciennes matières
+  const p = [part(bx(2.6, 1.1, 1.8), '#d9713a', [0, 0.55, 0]), part(bx(2.8, 0.16, 2), '#ffe2a6', [0, 1.16, 0]), part(cyl(0.1, 0.1, 1.5, 6), '#b2562a', [-1.2, 1.9, -0.8]), part(cyl(0.1, 0.1, 1.5, 6), '#b2562a', [1.2, 1.9, -0.8]), part(cyl(0.1, 0.1, 1.5, 6), '#b2562a', [-1.2, 1.9, 0.8]), part(cyl(0.1, 0.1, 1.5, 6), '#b2562a', [1.2, 1.9, 0.8])];
+  for (let i = 0; i < 6; i++) p.push(part(bx(0.5, 0.14, 2.3), i % 2 ? '#ffffff' : '#36a544', [-1.25 + i * 0.5, 2.7, 0], [0.12, 0, 0])); return solid(p);
 }
