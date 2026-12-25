@@ -54,7 +54,7 @@ export async function importe(cle, fichier) { // renvoie un message d'erreur, ou
   const l = x1 - x0 + 1, h = y1 - y0 + 1; if (h < 100) return 'Personnage trop petit : 100 pixels de haut au minimum.';
   if (l > h * 1.2) return 'Il faut un seul personnage, debout et en entier.';
   const e = Math.min(1, HAUT / h), s = document.createElement('canvas'); s.width = Math.round(l * e); s.height = Math.round(h * e); s.getContext('2d').drawImage(t, x0, y0, l, h, 0, 0, s.width, s.height);
-  const blob = await new Promise(ok => s.toBlob(ok, 'image/png')); if (!blob) return 'Cette image ne s’ouvre pas.';
+  const blob = await (await fetch(s.toDataURL('image/png'))).blob(); if (!blob) return 'Cette image ne s’ouvre pas.';
   await pose(cle, blob);
   try { await avec('readwrite', b => b.put(blob, cle)); } catch { return 'Image en place, mais ton navigateur ne peut pas la garder pour la prochaine fois.'; }
   return '';
