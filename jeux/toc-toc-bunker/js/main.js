@@ -170,7 +170,7 @@ const ACTIONS = {
   modMet(cle) {
     const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/png'; f.id = 'fichierMod'; f.hidden = true; document.body.append(f);
     f.oncancel = () => f.remove();
-    f.onchange = async () => { const e = f.files[0] ? await M.importe(cle, f.files[0]).catch(() => 'Cette image ne s’ouvre pas.') : ''; f.remove(); apresMod(e); if (!e) { A.joue('bienvenue'); info('Ton image est en place', 'etoile'); } else A.joue('non'); };
+    f.onchange = async () => { apresMod('Préparation de ton image…'); const e = f.files[0] ? await M.importe(cle, f.files[0]).catch(() => 'Cette image ne s’ouvre pas.') : ''; f.remove(); apresMod(e); if (!e) { A.joue('bienvenue'); info('Ton image est en place', 'etoile'); } else A.joue('non'); };
     f.click();
   },
   modOte(cle) { M.enleve(cle).then(() => apresMod()); }, modTout() { M.enleveTout().then(() => apresMod()); },
