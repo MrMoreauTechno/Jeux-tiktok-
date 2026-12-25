@@ -26,9 +26,20 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-ac
 #bar{position:absolute;inset:0 auto 0 0;width:0;background:#ffc93c;transition:width .25s}
 #ptxt{position:relative;white-space:nowrap}
 button{font:inherit;cursor:pointer;pointer-events:auto}
-#mute{width:44px;padding:0;justify-content:center;flex:none}
-#mute svg{width:24px;height:24px}
-#mute.off .w{display:none}#mute:not(.off) .x{display:none}
+#gear{width:44px;padding:0;justify-content:center;flex:none}
+#gear svg{width:28px;height:28px}
+#fps{position:absolute;left:calc(env(safe-area-inset-left) + 14px);top:calc(env(safe-area-inset-top) + 66px);font-size:15px;background:#26313de0;border-radius:10px;padding:4px 9px;pointer-events:none;display:none}
+.pan{position:absolute;inset:0;display:none;place-items:center;background:#1b253090;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px);z-index:5}
+.pan.show{display:grid}
+.card{background:#fff;color:#26313d;border:4px solid #26313d;border-radius:24px;box-shadow:0 8px 0 #26313d;width:100%;max-width:420px;max-height:100%;overflow:auto;touch-action:pan-y;padding:16px}
+.card header{display:flex;justify-content:space-between;align-items:center;font-size:28px;margin-bottom:12px}
+.card h3{font-weight:400;font-size:19px;margin:16px 0 8px}
+.card p{font:15px/1.4 system-ui,sans-serif;margin-top:12px;color:#46525f}
+.card button{border:3px solid #26313d;border-radius:12px;background:#eef2f5;color:#26313d;min-height:44px;padding:6px 10px;font-size:17px}
+.card button[aria-pressed=true],.card button[aria-selected=true]{background:#ffc93c}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:7px}
+#gf{grid-template-columns:repeat(4,1fr)}
 #goal{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 72px);transform:translateX(-50%);background:#26313de0;border-radius:20px;padding:8px 16px;font-size:18px;white-space:nowrap;pointer-events:none}
 #joy{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:#ffffff2e;border:3px solid #ffffff90;display:none;pointer-events:none}
 #joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #0004}
@@ -51,13 +62,22 @@ h1 span{display:block;color:#fff}
 <body>
 <canvas id="c"></canvas>
 <div class="hud">
-  <button id="mute" class="box" aria-label="Couper ou remettre le son"><svg viewBox="0 0 24 24" fill="none" stroke="#26313d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="#26313d"/><path class="w" d="M17 9q2 3 0 6M20 6q4 6 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+  <button id="gear" class="box" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="#26313d" stroke-linecap="round"><circle cx="12" cy="12" r="5.600" stroke-width="4"/><path stroke-width="4" d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg></button>
   <div id="prog" class="box"><div id="bar"></div><span id="ptxt"></span></div>
   <div id="cash" class="box"><svg viewBox="0 0 40 30"><g stroke="#1d5a25" stroke-width="2.4"><rect x="6" y="3" width="31" height="17" rx="3" fill="#36a544"/><rect x="2" y="9" width="31" height="17" rx="3" fill="#5fdc62"/><circle cx="17.500" cy="17.500" r="4.500" fill="#c9f7b8"/></g></svg><span id="money">0</span></div>
 </div>
 <div id="goal"></div>
 <div id="joy"><i></i></div>
 <div id="title"><h1>Pétrole<span>Rush</span></h1><div id="hint">Glisse ton doigt pour bouger<small>Sur ordinateur : flèches, ZQSD ou souris</small></div></div>
+<div id="fps"></div>
+<div id="set" class="pan"><div class="card">
+  <header>Réglages<button id="setx" aria-label="Fermer">Fermer</button></header>
+  <div class="tabs" role="tablist"><button role="tab" data-tab="tg" aria-selected="true">Graphismes</button><button role="tab" data-tab="ts" aria-selected="false">Son</button><button role="tab" data-tab="tp" aria-selected="false">Partie</button></div>
+  <section id="tg"><h3>Qualité</h3><div id="gq" class="opts"></div><h3>Images par seconde</h3><div id="gf" class="opts"></div><h3>Compteur</h3><button id="gshow"></button>
+  <p>Auto baisse la qualité tout seul si le jeu rame. Sur iPhone, Safari limite les jeux à 60 images par seconde. Pour débloquer 120 sur un iPhone Pro : Réglages, Apps, Safari, Avancé, Feature Flags, puis désactive « Prefer Page Rendering Updates near 60fps » et relance Safari.</p></section>
+  <section id="ts" hidden><h3>Effets sonores</h3><button id="mute"></button></section>
+  <section id="tp" hidden><h3>Recommencer à zéro</h3><button id="reset">Effacer ma partie</button></section>
+</div></div>
 <div id="win"><div><h2>Tout est vendu !</h2><p id="wtxt"></p><button id="again">Rejouer</button></div></div>
 <div id="err">Ce jeu a besoin de la 3D (WebGL). Mets à jour ton navigateur ou essaie sur un autre appareil.</div>
 <script type="module">

@@ -21,6 +21,7 @@ function outlineMat(w) {
 // --- petites briques -------------------------------------------------------
 export const rbox = (w, h, d, r = 0.08, s = 2) => new RoundedBoxGeometry(w, h, d, s, r);
 export const cyl = (a, b, h, n = 14, open = false) => new T.CylinderGeometry(a, b, h, n, 1, open);
+export const bx = (w, h, d) => new T.BoxGeometry(w, h, d);
 export const sph = (r, a = 12, b = 9) => new T.SphereGeometry(r, a, b);
 export const cap = (r, l, n = 8) => new T.CapsuleGeometry(r, l, 2, n);
 export const tor = (R, r, a = 8, b = 26) => new T.TorusGeometry(R, r, a, b);
@@ -43,14 +44,17 @@ export function part(g, color, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 
   o.setAttribute('color', new T.BufferAttribute(col, 3)); o.setAttribute('sn', new T.BufferAttribute(sn, 3));
   return o;
 }
-export function merge(parts) {
-  const o = new T.BufferGeometry();
-  for (const k of ['position', 'normal', 'color', 'sn']) {
-    const a = new Float32Array(parts.reduce((s, p) => s + p.attributes[k].array.length, 0)); let i = 0;
-    for (const p of parts) { a.set(p.attributes[k].array, i); i += p.attributes[k].array.length; }
-    o.setAttribute(k, new T.BufferAttribute(a, 3));
+export function merge(parts) { // fusionne puis indexe : environ 4 fois moins de sommets à calculer
+  const K = ['position', 'normal', 'color', 'sn'], out = [[], [], [], []], idx = [], map = new Map();
+  for (const p of parts) {
+    const A = K.map(k => p.attributes[k].array), N = p.attributes.position.count;
+    for (let i = 0; i < N; i++) {
+      let key = ''; for (const a of A) key += `${Math.round(a[i * 3] * 400)},${Math.round(a[i * 3 + 1] * 400)},${Math.round(a[i * 3 + 2] * 400)};`;
+      let j = map.get(key); if (j === undefined) { j = out[0].length / 3; map.set(key, j); A.forEach((a, n) => out[n].push(a[i * 3], a[i * 3 + 1], a[i * 3 + 2])); }
+      idx.push(j);
+    }
   }
-  return o;
+  const o = new T.BufferGeometry(); K.forEach((k, n) => o.setAttribute(k, new T.Float32BufferAttribute(out[n], 3))); o.setIndex(idx); return o;
 }
 export function solid(parts, { mat = mats.main, outline = mats.outline, shadow = true } = {}) {
   const g = Array.isArray(parts) ? merge(parts) : parts, m = new T.Mesh(g, mat);
@@ -63,20 +67,26 @@ export function instanced(geo, n, { mat = mats.main, outline = mats.thin, shadow
   if (outline) { const o = new T.InstancedMesh(geo, outline, n); o.instanceMatrix = m.instanceMatrix; o.frustumCulled = false; m.add(o); m.userData.o = o; }
   return m;
 }
+// Décor fixe découpé en bandes : la carte ne dessine que celles visibles à l'écran.
+export function scatter(scene, geo, items, opt) {
+  const g = new Map(); for (const it of items) { const k = Math.floor(it.elements[14] / 12) + ':' + Math.floor(it.elements[12] / 18); (g.get(k) || g.set(k, []).get(k)).push(it); }
+  return [...g.values()].map(l => { const m = instanced(geo, l.length, opt); l.forEach((x, i) => m.setMatrixAt(i, x)); m.computeBoundingSphere(); m.frustumCulled = true; const o = m.userData.o; if (o) { o.boundingSphere = m.boundingSphere; o.frustumCulled = true; } scene.add(m); return m; });
+}
 // Lot dynamique : on repose toutes les instances à chaque image.
 export class Batch {
-  constructor(scene, geo, max, opt) { this.m = instanced(geo, max, opt); this.max = max; this.n = 0; scene.add(this.m); }
+  constructor(scene, geo, max, opt) { this.m = instanced(geo, max, opt); this.max = max; this.n = 0; this.m.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(this.m); }
   begin() { this.n = 0; }
   add(mat) { if (this.n < this.max) this.m.setMatrixAt(this.n++, mat); }
-  end() { this.m.count = this.n; if (this.m.userData.o) this.m.userData.o.count = this.n; this.m.instanceMatrix.needsUpdate = true; this.m.visible = this.n > 0; }
+  end() { this.m.count = this.n; if (this.m.userData.o) this.m.userData.o.count = this.n; const a = this.m.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 16); a.needsUpdate = true; this.m.visible = this.n > 0; }
+  geo(g) { this.m.geometry = g; if (this.m.userData.o) this.m.userData.o.geometry = g; }
 }
 // --- marchandises (toutes : 1 x 0.32 x 0.8) --------------------------------
 export function goodsGeo(kind) {
   if (kind === 'can') {
     const R = '#e2303a', D = '#b81d2b';
-    return merge([part(rbox(0.94, 0.3, 0.72, 0.08, 1), R), part(rbox(0.9, 0.05, 0.1, 0.02, 1), D, [0, 0.145, 0], [0, 0.62, 0]),
-      part(rbox(0.9, 0.05, 0.1, 0.02, 1), D, [0, 0.145, 0], [0, -0.62, 0]),
-      part(cyl(0.07, 0.07, 0.1, 8), '#ffd05a', [0.36, 0, 0.38], [Math.PI / 2, 0, 0]), part(rbox(0.4, 0.09, 0.09, 0.03, 1), D, [-0.16, 0, 0.4])]);
+    return merge([part(rbox(0.94, 0.3, 0.72, 0.08, 1), R), part(bx(0.86, 0.05, 0.1), D, [0, 0.145, 0], [0, 0.62, 0]),
+      part(bx(0.86, 0.05, 0.1), D, [0, 0.145, 0], [0, -0.62, 0]),
+      part(cyl(0.07, 0.07, 0.1, 6), '#ffd05a', [0.36, 0, 0.38], [Math.PI / 2, 0, 0]), part(bx(0.4, 0.09, 0.09), D, [-0.16, 0, 0.4])]);
   }
   if (kind === 'gem') return merge([
     part(new T.OctahedronGeometry(0.42), '#c04bff', [0, 0, 0], [0, 0.3, 0], [1.1, 0.42, 0.9]),
@@ -85,22 +95,20 @@ export function goodsGeo(kind) {
   const g = new T.BoxGeometry(0.96, 0.3, 0.66), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setXYZ(i, p.getX(i) * 0.82, p.getY(i), p.getZ(i) * 0.7);
   g.computeVertexNormals();
-  return merge([part(g, a), part(rbox(0.46, 0.03, 0.2, 0.01, 1), b, [0, 0.155, 0])]);
+  return merge([part(g, a), part(bx(0.46, 0.03, 0.2), b, [0, 0.155, 0])]);
 }
-export const billGeo = () => merge([part(rbox(0.62, 0.13, 0.36, 0.03, 1), '#3fce4e'), part(rbox(0.15, 0.145, 0.375, 0.02, 1), '#f4f0a0'),
-  part(cyl(0.09, 0.09, 0.02, 8), '#c8f7b4', [0.19, 0.065, 0]), part(cyl(0.09, 0.09, 0.02, 8), '#c8f7b4', [-0.19, 0.065, 0])]);
+export const billGeo = () => { const c = () => new T.CircleGeometry(0.09, 8).rotateX(-Math.PI / 2); return merge([part(bx(0.62, 0.13, 0.36), '#3fce4e'), part(bx(0.15, 0.145, 0.375), '#f4f0a0'), part(c(), '#c8f7b4', [0.19, 0.069, 0]), part(c(), '#c8f7b4', [-0.19, 0.069, 0])]); };
 // --- personnages -----------------------------------------------------------
-export function customerGeo(S, H, W) {
-  const J = '#39465c';
-  return merge([
-    part(cap(0.13, 0.32, 6), J, [-0.15, 0.32, 0]), part(cap(0.13, 0.32, 6), J, [0.15, 0.32, 0]),
-    part(rbox(0.26, 0.13, 0.36, 0.05, 1), '#2a2a33', [-0.15, 0.07, 0.05]), part(rbox(0.26, 0.13, 0.36, 0.05, 1), '#2a2a33', [0.15, 0.07, 0.05]),
-    part(sph(0.36, 9, 7), W, [0, 0.93, 0], [0, 0, 0], [1.05, 1.02, 0.72]),
-    part(cap(0.12, 0.26, 6), S, [-0.41, 0.82, 0.1], [-0.55, 0, -0.3]), part(cap(0.12, 0.26, 6), S, [0.41, 0.82, 0.1], [-0.55, 0, 0.3]),
-    part(sph(0.17, 7, 6), W, [-0.36, 1.05, 0]), part(sph(0.17, 7, 6), W, [0.36, 1.05, 0]),
-    part(sph(0.23, 9, 7), S, [0, 1.42, 0.04]), part(sph(0.245, 9, 6), H, [0, 1.49, -0.02], [-0.25, 0, 0], [1, 0.86, 1]),
-    part(rbox(0.26, 0.09, 0.09, 0.03, 1), H, [0, 1.33, 0.21]),
-    part(sph(0.032, 5, 4), '#111', [-0.08, 1.45, 0.255]), part(sph(0.032, 5, 4), '#111', [0.08, 1.45, 0.255])]);
+export function customerGeo(S, H, W, hi) {
+  const J = '#39465c', c = hi ? 6 : 5, C = (r, l) => hi ? cap(r, l, c) : cyl(r, r, l + r, 5), B = (w, h, d) => hi ? rbox(w, h, d, 0.04, 1) : bx(w, h, d), P = (r, a, b) => hi ? sph(r, a, b) : sph(r, 7, 5);
+  const p = [part(C(0.13, 0.32), J, [-0.15, 0.32, 0]), part(C(0.13, 0.32), J, [0.15, 0.32, 0]),
+    part(B(0.26, 0.13, 0.36), '#2a2a33', [-0.15, 0.07, 0.05]), part(B(0.26, 0.13, 0.36), '#2a2a33', [0.15, 0.07, 0.05]),
+    part(P(0.36, 10, 8), W, [0, 0.93, 0], [0, 0, 0], [1.05, 1.02, 0.72]),
+    part(C(0.12, 0.26), S, [-0.41, 0.82, 0.1], [-0.55, 0, -0.3]), part(C(0.12, 0.26), S, [0.41, 0.82, 0.1], [-0.55, 0, 0.3]),
+    part(P(0.23, 10, 8), S, [0, 1.42, 0.04]), part(P(0.245, 10, 7), H, [0, 1.49, -0.02], [-0.25, 0, 0], [1, 0.86, 1]),
+    part(bx(0.26, 0.09, 0.09), H, [0, 1.33, 0.21]), part(bx(0.05, 0.06, 0.03), '#111', [-0.08, 1.45, 0.265]), part(bx(0.05, 0.06, 0.03), '#111', [0.08, 1.45, 0.265])];
+  for (const x of [-0.36, 0.36]) p.push(part(hi ? sph(0.17, 7, 6) : new T.OctahedronGeometry(0.2, 0), W, [x, 1.05, 0]));
+  return merge(p);
 }
 export function makePlayer() {
   const g = new T.Group(), S = '#c98258', B = '#2f9be0', L = '#5cc0f5', J = '#4a3a35';
@@ -119,10 +127,10 @@ export function makePlayer() {
   return { g, body, head, legs, arms };
 }
 // --- décor -----------------------------------------------------------------
-export const logGeo = () => merge([part(cyl(0.225, 0.235, 1.25, 9), '#d98548', [0, 0.625, 0]), part(cyl(0.2, 0.226, 0.09, 9), '#ffe2a6', [0, 1.29, 0])]);
+export const logGeo = () => merge([part(cyl(0.225, 0.235, 1.25, 8, true), '#d98548', [0, 0.625, 0]), part(cyl(0.2, 0.226, 0.09, 8), '#ffe2a6', [0, 1.29, 0])]);
 export const postGeo = () => merge([part(cyl(0.34, 0.36, 2.2, 12), '#d98548', [0, 1.1, 0]), part(cyl(0.3, 0.34, 0.12, 12), '#ffe2a6', [0, 2.25, 0])]);
-export const treeGeo = () => merge([part(cyl(0.18, 0.24, 0.7, 7), '#8a5a3c', [0, 0.3, 0]),
-  part(new T.ConeGeometry(1.08, 1.35, 10), '#3f9a55', [0, 1.05, 0]), part(new T.ConeGeometry(0.86, 1.2, 10), '#4fb164', [0, 1.75, 0]), part(new T.ConeGeometry(0.6, 1.05, 10), '#6ccb78', [0, 2.45, 0])]);
+export const treeGeo = () => merge([part(cyl(0.18, 0.24, 0.7, 5, true), '#8a5a3c', [0, 0.3, 0]),
+  part(new T.ConeGeometry(1.08, 1.35, 8), '#3f9a55', [0, 1.05, 0]), part(new T.ConeGeometry(0.86, 1.2, 8), '#4fb164', [0, 1.75, 0]), part(new T.ConeGeometry(0.6, 1.05, 8), '#6ccb78', [0, 2.45, 0])]);
 export function rockGeo(color) {
   const g = new T.IcosahedronGeometry(0.85, 0), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (y > 0.3 ? 0.82 : 1.05), y > 0.6 ? 0.68 : y, p.getZ(i) * (y > 0.3 ? 0.82 : 1.05)); }

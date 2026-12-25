@@ -31,12 +31,25 @@ M.initMaterials();
   const p = new T.PMREMGenerator(R); scene.environment = p.fromScene(s, 0.03).texture; p.dispose();
 }
 scene.add(new T.HemisphereLight(0xeaf4ff, 0xa07c58, 0.9));
-const sun = new T.DirectionalLight(0xffeed2, 2.15); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+const sun = new T.DirectionalLight(0xffeed2, 2.15); sun.castShadow = true; 
 Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 60 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
 
-let quality = Math.min(devicePixelRatio || 1, 2);
-function resize() { const w = innerWidth, h = innerHeight; R.setPixelRatio(quality); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
+// ===== Graphismes : 7 niveaux ==============================================
+const TIERS = [ // px : netteté max, sh : ombres, every : 1 ombre recalculée toutes les n images, ol : contours (0 aucun, 1 objets, 2 tout)
+  { n: 'Très bas', px: 0.8, sh: 0, ol: 0 }, { n: 'Bas', px: 1.1, sh: 0, ol: 1 }, { n: 'Moyen', px: 1.4, sh: 1024, every: 2, ol: 1 }, { n: 'Élevé', px: 1.8, sh: 1024, every: 1, ol: 2 },
+  { n: 'Très élevé', px: 2.2, sh: 2048, every: 1, ol: 2, crowdSh: 1 }, { n: 'Ultra', px: 2.6, sh: 2048, every: 1, ol: 2, crowdSh: 1, hi: 1 }, { n: 'Maximum', px: 4, sh: 4096, every: 1, ol: 2, crowdSh: 1, hi: 1 }];
+const FPS = [24, 30, 40, 60, 90, 120, 0];
+const G = { q: -1, fps: 60, show: false }; try { Object.assign(G, JSON.parse(localStorage.getItem('petrole-rush-gfx')) || {}); } catch {}
+if (!(G.q >= -1 && G.q < 7)) G.q = -1; if (!FPS.includes(G.fps)) G.fps = 60;
+const Q = {}; let tier = 0;
+function applyTier(i) {
+  tier = i; Object.assign(Q, { crowdSh: 0, hi: 0, every: 1 }, TIERS[i]); Q.blob = !Q.crowdSh; Q.px = Math.min(Q.px, devicePixelRatio || 1);
+  sun.castShadow = Q.sh > 0; if (Q.sh && sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  M.mats.outline.visible = Q.ol > 1; M.mats.thin.visible = Q.ol > 0;
+  people.forEach((b, n) => { b.m.castShadow = !!Q.crowdSh; b.m.userData.o.visible = Q.ol > 1; b.geo(bodies[Q.hi ? 1 : 0][n]); }); resize();
+}
+function resize() { const w = innerWidth, h = innerHeight; R.setPixelRatio(Q.px || 1); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize);
 
 // ===== Outils ==============================================================
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
@@ -56,22 +69,23 @@ function ground(x, z, w, d, tex, y = 0) { const t = tex.clone(); t.repeat.set(w 
 const north = zz(NZ) - HALF, WX = -HALF - BW;
 ground(0, (HALF + north) / 2, 14.4, HALF - north, sand);
 ground(-10, HALF + 25, 120, 50, grass); ground(HALF + 25.2, HALF - 60, 50, 120, grass); ground(WX - 25, HALF - 60, 50, 120, grass); ground(-10, north - 25, 120, 50, grass); ground(-HALF - BW / 2, zz(NZ), BW, DEPTH, grass);
+const decor = [];
 { // rondins
   const pts = []; const line = (x0, z0, x1, z1) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.45); for (let i = 0; i <= n; i++) pts.push([lerp(x0, x1, i / n), lerp(z0, z1, i / n)]); };
   line(WX, HALF, HALF, HALF); line(HALF, HALF, HALF, north); line(-HALF, north, HALF, north); line(WX, HALF, WX, north + DEPTH); line(-HALF, north + DEPTH, -HALF, north);
   for (let k = 0; k < NZ; k++) line(WX, zz(k) - HALF, -HALF, zz(k) - HALF);
-  const L = M.instanced(M.logGeo(), pts.length, { outline: M.mats.outline }); pts.forEach(([x, z], i) => L.setMatrixAt(i, mat(x, 0, z, i, 1, 0, 0, rnd(0.92, 1.08)))); scene.add(L);
+  decor.push(...M.scatter(scene, M.logGeo(), pts.map(([x, z], i) => mat(x, 0, z, i, 1, 0, 0, rnd(0.92, 1.08)).clone()), { outline: M.mats.outline }));
   const P = M.instanced(M.postGeo(), NZ * 2 + 2, { outline: M.mats.outline }); let n = 0; for (let k = -1; k < NZ; k++) { P.setMatrixAt(n++, mat(-HALF, 0, zz(k) - HALF)); P.setMatrixAt(n++, mat(HALF, 0, zz(k) - HALF)); } scene.add(P);
   const trees = []; const put = (x, z) => trees.push([x + rnd(-0.9, 0.9), z + rnd(-0.9, 0.9), rnd(0.75, 1.2)]);
   for (let x = -32; x < 30; x += 2.9) for (let z = 10; z < 26; z += 2.9) if (rnd() < 0.72) put(x, z);
   for (let z = 7; z > north - 12; z -= 2.9) { for (let x = 9.8; x < 26; x += 2.9) if (rnd() < 0.72) put(x, z); for (let x = -27; x > -36; x -= 2.9) if (rnd() < 0.7) put(x, z); }
   for (let x = -24; x < 9; x += 2.7) for (let z = north - 2.5; z > north - 14; z -= 2.9) put(x, z);
   for (let x = -22; x < -8; x += 2.7) for (let z = zz(NZ) - 5; z < zz(NZ) + 6; z += 2.8) put(x, z);
-  const F = M.instanced(M.treeGeo(), trees.length, { outline: M.mats.outline }); trees.forEach(([x, z, s], i) => F.setMatrixAt(i, mat(x, 0, z, rnd(6), s))); scene.add(F);
+  decor.push(...M.scatter(scene, M.treeGeo(), trees.map(([x, z, s]) => mat(x, 0, z, rnd(6), s).clone()), { outline: M.mats.outline }));
   const St = M.instanced(M.rockGeo('#97a2a5'), 40); for (let i = 0; i < 40; i++) St.setMatrixAt(i, i % 2 ? mat(rnd(9, 22), 0.1, rnd(north, 12), rnd(6), rnd(0.4, 1.2)) : mat(rnd(-24, 22), 0.1, rnd(9, 20), rnd(6), rnd(0.4, 1.1))); scene.add(St);
   const c = M.crates(); c.position.set(5.9, 0, 5.9); scene.add(c);
 }
-const norths = ZONES.map((_, k) => { const n = 32, L = M.instanced(M.logGeo(), n, { outline: M.mats.outline }), o = { L, n, open: 0 }; o.set = f => { for (let i = 0; i < n; i++) { const g = clamp(f * 1.8 - i / n * 0.8, 0, 1); L.setMatrixAt(i, mat(lerp(-HALF, HALF, i / (n - 1)), g * (3 - g * 5), zz(k) - HALF, i, Math.max(0.001, 1 - g * g), g * 2)); } L.instanceMatrix.needsUpdate = true; L.visible = f < 1; }; o.set(0); scene.add(L); return o; });
+const norths = ZONES.map((_, k) => { const n = 32, L = M.instanced(M.logGeo(), n, { outline: M.mats.outline }), o = { L, n, open: 0 }; o.set = f => { for (let i = 0; i < n; i++) { const g = clamp(f * 1.8 - i / n * 0.8, 0, 1); L.setMatrixAt(i, mat(lerp(-HALF, HALF, i / (n - 1)), g * (3 - g * 5), zz(k) - HALF, i, Math.max(0.001, 1 - g * g), g * 2)); } L.instanceMatrix.needsUpdate = true; L.visible = f < 1; }; o.set(0); L.computeBoundingSphere(); L.frustumCulled = true; decor.push(L); scene.add(L); return o; });
 
 // ===== Bassins =============================================================
 const basins = ZONES.map((d, k) => {
@@ -85,7 +99,7 @@ const basins = ZONES.map((d, k) => {
   if (d.rock) {
     rocks = M.instanced(M.rockGeo(d.rock), 190, { mat: k > 1 ? M.mats.shiny : M.mats.main, outline: M.mats.outline }); rocks.userData.p = [];
     for (let i = 0; i < 190; i++) { const c = i % 15, r = i / 15 | 0; rocks.userData.p.push([x - BW / 2 + 0.8 + c * 1.12 + (r % 2) * 0.4 - 0.2, rnd(0.55, 1.15), z - HALF + 0.75 + r * 1.06, rnd(6), rnd(0.78, 1)]); }
-    scene.add(rocks); liq.visible = false; setRocks(rocks, 0);
+    scene.add(rocks); liq.visible = false; setRocks(rocks, 0); rocks.computeBoundingSphere(); rocks.boundingSphere.radius += 3; rocks.frustumCulled = true; rocks.userData.o.boundingSphere = rocks.boundingSphere; rocks.userData.o.frustumCulled = true; decor.push(rocks);
   }
   return { liq, dam, rocks, level: 1, bulge: 0, red: 0, tb: 0, tr: 0 };
 });
@@ -94,7 +108,11 @@ function setRocks(r, f) { r.userData.p.forEach(([x, y, z, a, s], i) => r.setMatr
 // ===== Lots dynamiques =====================================================
 const goods = ZONES.map(d => new M.Batch(scene, M.goodsGeo(d.kind), 520, { mat: d.kind === 'can' ? M.mats.main : M.mats.shiny }));
 const billB = new M.Batch(scene, M.billGeo(), 950);
-const people = [['#a8694a', '#2b1d1a', '#f3e7da'], ['#e0a27c', '#6b3d22', '#dfe6ee'], ['#7b4a35', '#1a1514', '#f6dcc0']].map(c => new M.Batch(scene, M.customerGeo(...c), 90));
+const SKINS = [['#a8694a', '#2b1d1a', '#f3e7da'], ['#e0a27c', '#6b3d22', '#dfe6ee'], ['#7b4a35', '#1a1514', '#f6dcc0']];
+const bodies = [SKINS.map(c => M.customerGeo(...c, false)), SKINS.map(c => M.customerGeo(...c, true))];
+const people = bodies[0].map(g => new M.Batch(scene, g, 90));
+const blobTex = canvasTex(64, 64, x => { const g = x.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, 'rgba(60,38,16,.55)'); g.addColorStop(1, 'rgba(60,38,16,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+const blobB = new M.Batch(scene, new T.PlaneGeometry(1.25, 1.1).rotateX(-Math.PI / 2), 170, { outline: null, shadow: false, mat: new T.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }) });
 const puffB = new M.Batch(scene, M.merge([M.part(new T.IcosahedronGeometry(0.4, 1), '#ffffff')]), 160, { outline: null, shadow: false, mat: new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0x999999, transparent: true, opacity: 0.85 }) });
 const sparkB = new M.Batch(scene, M.merge([M.part(new T.OctahedronGeometry(0.13), '#ffffff')]), 260, { outline: null, shadow: false, mat: new T.MeshBasicMaterial({ color: 0xffe45c }) });
 const puffs = [], sparks = [], flying = [], bills = [];
@@ -160,7 +178,7 @@ class Tile {
         const pay = Math.min(this.left, S.money, this.cost / 1.0 * dt); S.money -= pay; this.left -= pay; this.f = (this.f || 0) + dt;
         if (S.money < 0.001) S.money = 0;
         if (this.f > 0.045) { this.f = 0; fly('bill', stackTop(P.billN, -1), new T.Vector3(this.x, 0.1, this.z), 0.28, 1.2); A.play('pay', (1 - this.left / this.cost) * 24); }
-        this.draw();
+        if ((this.dr = (this.dr || 0) + 1) % 5 === 0) this.draw();
       }
       if (this.left <= 0.01) { S.money = Math.round(S.money); this.kill(); joyMark(); A.play('build'); navigator.vibrate?.(30); this.done(); return; }
     }
@@ -253,7 +271,9 @@ function padPos(i, z, out) { const l = i >> 2, c = i & 3, h = l * 0.32, sw = Mat
 // ===== Boucle de jeu =======================================================
 let time = 0, cine = null, shake = 0, slowT = 0, pickT = 0, dropT = 0, magT = 0, toastT = 0;
 const camT = new T.Vector3(1, 0, 0);
-function toast(s) { $('goal').textContent = s; toastT = 2.2; }
+const hud = { t: 0 };
+function setGoal(s) { if (hud.g === s) return; hud.g = s; $('goal').textContent = s; $('goal').style.display = s ? '' : 'none'; }
+function toast(s) { setGoal(s); toastT = 2.2; }
 
 function move(dt) {
   let ix = input.x, iy = input.y; if (cine) ix = iy = 0;
@@ -363,7 +383,7 @@ function draw(dt) {
   for (const q of bills) billB.add(mat(q.x, q.y, q.z, q.a, 1.15, q.rx));
   goods.forEach(g => g.end()); billB.end();
   // foule
-  people.forEach(b => b.begin()); for (const p of Z.crowd) { p.born += dt; if (p.st === 2 || p.born < 0) continue; const b = Math.min(1, p.born * 2.5), h = p.st ? 0.3 + Math.sin(time * 18) * 0.12 : Math.max(0, Math.sin(time * 4.5 + p.p)) * 0.13; people[p.g].add(mat(p.x, h + (1 - b) * 3, p.z, p.a + Math.sin(time * 1.3 + p.p) * 0.12, p.s * 1.08 * b, 0, Math.sin(time * 4.5 + p.p) * 0.04)); } people.forEach(b => b.end());
+  people.forEach(b => b.begin()); blobB.begin(); if (Q.blob) blobB.add(mat(P.x, 0.03, P.z)); for (const p of Z.crowd) { p.born += dt; if (p.st === 2 || p.born < 0) continue; const b = Math.min(1, p.born * 2.5), h = p.st ? 0.3 + Math.sin(time * 18) * 0.12 : Math.max(0, Math.sin(time * 4.5 + p.p)) * 0.13; if (Q.blob) blobB.add(mat(p.x, 0.03, p.z, 0, b)); people[p.g].add(mat(p.x, h + (1 - b) * 3, p.z, p.a + Math.sin(time * 1.3 + p.p) * 0.12, p.s * 1.08 * b, 0, Math.sin(time * 4.5 + p.p) * 0.04)); } people.forEach(b => b.end()); blobB.end();
   puffB.begin(); for (const p of puffs) { const t = p.t / p.d; puffB.add(mat(p.x, p.y, p.z, p.s * 9, p.s * Math.sin(Math.min(1, t + 0.25) * Math.PI) * 1.2 + 0.01)); } puffB.end();
   sparkB.begin(); for (const p of sparks) sparkB.add(mat(p.x, p.y, p.z, p.t * 9, p.s * (1 - p.t / p.d) + 0.01, p.t * 7)); sparkB.end();
   // bassins
@@ -376,8 +396,7 @@ function draw(dt) {
   const big = Z.pad > 90; warn.visible = big; if (big) { const h = Math.min(4.5, Z.pad / 4 * 0.32 * 0.5); warn.position.set(PX + Math.sin(YAW) * 1.6, h + 0.6, PZ + z + 1.6); warn.scale.setScalar(2.1 + Math.sin(time * 8) * 0.18); }
   if (happy.userData.t > 0) { happy.userData.t -= dt; happy.visible = true; happy.position.set(P.x, 2.55 + Math.sin(time * 6) * 0.08, P.z); } else happy.visible = false;
   const o = cine ? null : objective(); arrow.visible = !!o && Math.hypot(P.x - o[0], P.z - o[1]) > 1.5; if (o) { arrow.position.set(o[0], 1.5 + Math.sin(time * 5) * 0.22, o[1]); arrow.rotation.y = time * 2; }
-  if (toastT > 0) toastT -= dt; else { const s = o ? o[2] : S.done ? 'Bravo !' : ''; if ($('goal').textContent !== s) $('goal').textContent = s; }
-  $('goal').style.display = $('goal').textContent ? '' : 'none';
+  if (toastT > 0) toastT -= dt; else { const s = o ? o[2] : S.done ? 'Bravo !' : ''; setGoal(s); }
   // caméra
   let tx = P.x, tz = P.z - 1.2; if (cine) { cine.t += dt; const a = Math.sin(clamp(cine.t / cine.d, 0, 1) * Math.PI), w = clamp(a * 2.2, 0, 1); tx = lerp(tx, cine.x, w); tz = lerp(tz, cine.z, w); if (cine.t > cine.d) cine = null; }
   camT.x += (tx - camT.x) * (1 - Math.exp(-dt * 6)); camT.z += (tz - camT.z) * (1 - Math.exp(-dt * 6)); shake = Math.max(0, shake - dt);
@@ -385,14 +404,14 @@ function draw(dt) {
   cam.position.set(cx + Math.sin(YAW) * Math.cos(PITCH) * D + sx, Math.sin(PITCH) * D + 0.8, camT.z + Math.cos(YAW) * Math.cos(PITCH) * D + sx); cam.lookAt(cx + sx, 0.8, camT.z);
   const gx = Math.round(cx * 2) / 2 - 1, gz = Math.round(camT.z * 2) / 2 - 2; sun.position.set(gx - 11, 24, gz + 9); sun.target.position.set(gx, 0, gz);
   // interface
-  const mo = String(Math.floor(S.money + 0.001)); if ($('money').textContent !== mo) $('money').textContent = mo; if (bump > 0) { bump = Math.max(0, bump - dt * 6); $('cash').style.transform = `scale(${1 + bump * 0.09})`; }
-  const pt = Z.left ? `${Z.left} client${Z.left > 1 ? 's' : ''}` : 'Zone vidée !'; if ($('ptxt').textContent !== pt) { $('ptxt').textContent = pt; $('bar').style.width = (1 - Z.left / Z.d.crowd) * 100 + '%'; }
+  const mo = String(Math.floor(S.money + 0.001)); if (mo !== hud.mo && time - hud.t > 0.08) { hud.t = time; hud.mo = mo; $('money').textContent = mo; } if (bump > 0) { bump = Math.max(0, bump - dt * 6); $('cash').style.transform = `scale(${1 + bump * 0.09})`; }
+  const pt = Z.left ? `${Z.left} client${Z.left > 1 ? 's' : ''}` : 'Zone vidée !'; if (hud.pt !== pt) { hud.pt = pt; $('ptxt').textContent = pt; $('bar').style.width = (1 - Z.left / Z.d.crowd) * 100 + '%'; }
 }
 function step(dt) { time += dt; if (S.started && !Z.won) S.time += dt; move(dt); economy(dt); physics(dt); for (const t of [...Z.tiles]) t.update(dt); progress(); }
 
 // ===== Commandes ===========================================================
 let ptr = null; const joy = $('joy'), keys = {};
-const start = () => { if (!S.started) { S.started = true; $('title').classList.add('hide'); } };
+const start = () => { if (!S.started) { S.started = true; $('title').classList.add('hide'); setTimeout(() => { $('title').style.display = 'none'; }, 400); } };
 canvas.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); if (ptr) return; start(); ptr = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch {} joy.style.display = 'block'; joy.style.left = ptr.x + 'px'; joy.style.top = ptr.y + 'px'; joy.firstElementChild.style.transform = ''; });
 canvas.addEventListener('pointermove', e => {
   if (!ptr || e.pointerId !== ptr.id) return; let dx = e.clientX - ptr.x, dy = e.clientY - ptr.y; const l = Math.hypot(dx, dy), m = 52;
@@ -402,16 +421,17 @@ canvas.addEventListener('pointermove', e => {
 const release = e => { if (ptr && (!e || e.pointerId === ptr.id)) { ptr = null; input.x = input.y = 0; joy.style.display = 'none'; } };
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, release);
 for (const t of ['pointerup', 'touchend']) addEventListener(t, A.unlock, { passive: true });
-for (const t of ['touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+for (const t of ['touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, e => { if (t !== 'touchmove' || !e.target.closest?.('.card')) e.preventDefault(); }, { passive: false });
 const DIR = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 const kb = () => { let x = 0, y = 0; for (const k in keys) if (keys[k]) { x += DIR[k][0]; y += DIR[k][1]; } input.x = x; input.y = y; };
 addEventListener('keydown', e => { if (DIR[e.code]) { e.preventDefault(); A.unlock(); start(); keys[e.code] = 1; kb(); } });
 addEventListener('keyup', e => { if (DIR[e.code]) { keys[e.code] = 0; kb(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; release(); input.x = input.y = 0; });
 let muted = false; try { muted = localStorage.getItem('petrole-rush-mute') === '1'; } catch {}
-const setMute = () => { A.setMuted(muted); $('mute').classList.toggle('off', muted); }; setMute();
+const setMute = () => { A.setMuted(muted); $('mute').textContent = muted ? 'Son coupé' : 'Son activé'; $('mute').setAttribute('aria-pressed', !muted); }; setMute();
 $('mute').onclick = () => { muted = !muted; A.unlock(); setMute(); try { localStorage.setItem('petrole-rush-mute', muted ? '1' : '0'); } catch {} };
 $('again').onclick = () => location.reload();
+let sure = 0; $('reset').onclick = () => { if (!sure) { sure = 1; $('reset').textContent = 'Appuie encore pour tout effacer'; return; } try { localStorage.removeItem(SAVE); } catch {} location.reload(); };
 document.addEventListener('visibilitychange', () => { A.suspend(document.hidden); lastT = 0; });
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => location.reload(), 300); });
 
@@ -424,25 +444,36 @@ if (sv && sv.k > 0 && sv.k < NZ) {
 camT.set(P.x, 0, P.z);
 document.fonts?.load('62px "Lilita One"').then(() => Z.tiles.forEach(t => t.draw())).catch(() => {});
 
-// Qualité automatique : si l'appareil peine, on baisse la résolution puis les ombres.
-let lastT = 0, avg = 16, settle = 0, tier = 0, capped = 0; const full = quality;
-function setTier(n) {
-  tier = n; quality = Math.min(full, [2, 1.5, 1.5, 1.15, 0.9][n]); const sm = n >= 2 ? 1024 : 2048;
-  if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-  people.forEach(b => { b.m.castShadow = n < 2; }); resize();
-}
-if (/iPhone OS 1[0-6]_/.test(navigator.userAgent)) setTier(2); // iPhone X et modèles du même âge
+// Qualité automatique : on part d'un bon niveau et on descend si l'appareil ne tient pas la cadence.
+const old = /iPhone OS 1[0-6]_/.test(navigator.userAgent); // iPhone X et modèles du même âge
+applyTier(G.q >= 0 ? G.q : old ? 1 : 3);
+let lastT = 0, next = 0, frames = 0, winT = 0, warned = 0, nT = 0;
 function adapt(ms) {
-  if (ms > 200 || capped > 2) return; avg += (ms - avg) * 0.03; settle += ms;
-  if (avg > 22 && settle > 2500) {
-    capped = Math.abs(avg - 33.3) < 1.2 ? capped + 1 : 0; settle = 0;
-    if (capped > 2) return setTier(1); // mode économie d'énergie : bloqué à 30 images/s, inutile de dégrader
-    if (tier < 4) setTier(tier + 1);
-  }
+  if (ms > 250) { frames = winT = 0; return; } frames++; winT += ms; if (winT < 1500) return;
+  const fps = frames * 1000 / winT, goal = Math.min(60, G.fps || 60); frames = winT = 0; $('fps').textContent = `${Math.round(fps)} i/s`;
+  if (G.q >= 0 || document.hidden) return;
+  if (fps < goal * 0.88) { if (tier > 0) applyTier(tier - 1); else if (!warned && Math.abs(fps - 30) < 1.5) { warned = 1; applyTier(old ? 1 : 3); G.lock = 1; toast('30 i/s : mode économie d’énergie ?'); } }
 }
+let paused = false;
 function frame(t) {
-  requestAnimationFrame(frame); const ms = lastT ? t - lastT : 16; lastT = t; adapt(ms);
-  let dt = Math.min(0.1, ms / 1000); while (dt > 0.0001) { const d = Math.min(dt, 1 / 50); step(d); dt -= d; } draw(Math.min(0.1, ms / 1000)); R.render(scene, cam);
+  requestAnimationFrame(frame);
+  if (G.fps) { const gap = 1000 / G.fps; if (t < next - 1.5) return; next = Math.max(next + gap, t - gap); } // limite d'images par seconde
+  const ms = lastT ? t - lastT : 16; lastT = t; if (paused) return; if (!G.lock) adapt(ms); else if ((winT += ms, ++frames, winT > 1500)) { $('fps').textContent = `${Math.round(frames * 1000 / winT)} i/s`; frames = winT = 0; }
+  const all = Math.min(0.1, ms / 1000), n = Math.ceil(all / 0.021); for (let i = 0; i < n; i++) step(all / n);
+  draw(all); R.shadowMap.autoUpdate = ++nT % Q.every === 0; R.render(scene, cam);
 }
-if (location.hash === '#test') window.game = { S, P, input, step, draw, objective, get Z() { return Z; }, bills, start, YAW, render() { R.render(scene, cam); }, info: R.info, get cine() { return cine; } };
+// ===== Fenêtre de réglages =================================================
+const saveG = () => { try { localStorage.setItem('petrole-rush-gfx', JSON.stringify({ q: G.q, fps: G.fps, show: G.show })); } catch {} };
+function drawSet() {
+  const row = (id, L, cur) => { $(id).replaceChildren(...L.map(([v, t]) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', v === cur); b.dataset.v = v; return b; })); };
+  row('gq', [[-1, 'Auto'], ...TIERS.map((t, i) => [i, t.n])], G.q); row('gf', FPS.map(f => [f, f || 'Illimité']), G.fps);
+  $('gshow').setAttribute('aria-pressed', !!G.show); $('gshow').textContent = G.show ? 'Compteur affiché' : 'Compteur masqué'; $('fps').style.display = G.show ? 'block' : 'none';
+}
+$('gq').onclick = e => { const v = e.target.dataset.v; if (v === undefined) return; G.q = +v; G.lock = 0; frames = winT = 0; applyTier(G.q < 0 ? (old ? 1 : 3) : G.q); saveG(); drawSet(); draw(0); R.shadowMap.autoUpdate = true; R.render(scene, cam); };
+$('gf').onclick = e => { const v = e.target.dataset.v; if (v === undefined) return; G.fps = +v; G.lock = 0; next = 0; frames = winT = 0; saveG(); drawSet(); };
+$('gshow').onclick = () => { G.show = !G.show; saveG(); drawSet(); };
+const openSet = o => { paused = o; release(); $('set').classList.toggle('show', o); }; $('gear').onclick = () => { A.unlock(); openSet(true); }; $('setx').onclick = () => openSet(false); $('set').onclick = e => { if (e.target === $('set')) openSet(false); };
+document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => document.querySelectorAll('[data-tab]').forEach(o => { o.setAttribute('aria-selected', o === b); $(o.dataset.tab).hidden = o !== b; }); });
+drawSet();
+if (location.hash === '#test') window.game = { S, P, input, step, draw, objective, get Z() { return Z; }, bills, start, YAW, render() { R.render(scene, cam); }, info: R.info, applyTier, Q, get cine() { return cine; } };
 else requestAnimationFrame(frame);
