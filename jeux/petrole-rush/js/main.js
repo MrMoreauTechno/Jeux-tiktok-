@@ -144,8 +144,9 @@ const warn = sprite(2.1, x => { x.lineJoin = 'round'; x.beginPath(); x.moveTo(64
 const happy = sprite(0.95, x => { x.beginPath(); x.arc(64, 64, 50, 0, 7); x.fillStyle = '#ffd23c'; x.fill(); x.lineWidth = 7; x.strokeStyle = '#5a3c0a'; x.stroke(); x.lineCap = 'round'; for (const s of [-1, 1]) { x.beginPath(); x.arc(64 + s * 21, 56, 10, 3.4, 6); x.stroke(); } x.beginPath(); x.arc(64, 72, 25, 0, Math.PI); x.closePath(); x.fillStyle = '#8c2a1c'; x.fill(); x.stroke(); });
 // Améliorations permanentes du labo, payées en étoiles, sans niveau maximum (sauf la vitesse).
 const LAB = [
+  { id: 'dam', n: 'Barrage anti-fuite', t: l => ['', 'fuites 2 fois plus petites, et plus tard', 'fuites 4 fois plus petites, encore plus tard', 'plus jamais de fuite, dans aucune zone'][l], max: 3 },
   { id: 'flow', n: 'Débit des machines', t: l => `+${l * 15} %` }, { id: 'cap', n: 'Sac à dos', t: l => `+${l * 5} objets` }, { id: 'val', n: 'Prix de vente', t: l => `+${l * 20} %` }, { id: 'belt', n: 'Vitesse des tapis', t: l => `+${l * 12} %`, max: 15 },
-  { id: 'exp', n: 'Vente des anciennes matières', t: l => `+${l * 25} %` }, { id: 'suck', n: 'Aspirateur à fluide', t: l => `+${l * 15} % de portée`, max: 12 }, { id: 'dam', n: 'Réservoir solide', t: l => `+${l * 15} s avant la 1re fuite`, max: 10 }, { id: 'turbo', n: 'Durée du turbo', t: l => `+${l * 1.5} s`.replace('.', ',') }, { id: 'spd', n: 'Baskets', t: l => `+${l * 5} %`, max: 12 }];
+  { id: 'exp', n: 'Vente des anciennes matières', t: l => `+${l * 25} %` }, { id: 'suck', n: 'Aspirateur à fluide', t: l => `+${l * 15} % de portée`, max: 12 }, { id: 'turbo', n: 'Durée du turbo', t: l => `+${l * 1.5} s`.replace('.', ',') }, { id: 'spd', n: 'Baskets', t: l => `+${l * 5} %`, max: 12 }];
 const lab = id => S.lab[id] || 0, labCost = l => 1 + Math.floor(l * 0.75), tb = x => S.turbo > 0 ? x : 1;
 const capMax = () => Math.min(150, CAPS[S.cap] + lab('cap') * 5), rate = () => RATE[Z.lvl] * (1 + lab('flow') * 0.15) * (Z.d.trait?.rate || 1) * tb(2), billV = () => Z.d.mult * (1 + lab('val') * 0.2) * (Z.d.trait?.pay || 1);
 const joyMark = () => { happy.userData.t = 1.5; };
@@ -232,7 +233,7 @@ const css = c => c, fogTo = new T.Color(0x5aa757);
 function newZone(k) {
   const d = zone(k), z = zz(k); syncChunks(k); ({ MX, MZ, PX, PZ, belts: BELTS } = d.L); S.gauge = Math.min(S.gauge, 0.99); goo.reset(z, d.liquid); waves.reset(); dropB.m.material.color.set(d.liquid[1]); $('gz').style.background = `linear-gradient(${css(d.liquid[2])}, ${css(d.liquid[1])} 45%, ${css(d.liquid[0])})`;
   goodsOld?.dispose(); goodsOld = goods.m.geometry; goods.geo(M.goodsGeo(d.kind, d.col)); goods.m.material = d.kind === 'can' ? M.mats.main : M.mats.shiny; fogTo.set(d.biome.fog);
-  Z = { leak: 0, leakT: 22 + lab('dam') * 15, safe: 0, sucked: 0, k, d, lvl: 0, produced: 0, total: d.crowd * PER, acc: 0, pad: 0, tiles: [], counters: CX.map(x => ({ x, stock: 0, t: 0, belt: null, built: false })), crowd: [], left: d.crowd, flags: {}, clear: false };
+  Z = { leak: 0, leakT: 22 + lab('dam') * 20, safe: 0, sucked: 0, k, d, lvl: 0, produced: 0, total: d.crowd * PER, acc: 0, pad: 0, tiles: [], counters: CX.map(x => ({ x, stock: 0, t: 0, belt: null, built: false })), crowd: [], left: d.crowd, flags: {}, clear: false };
   if (S.links) buildExport(false);
   const pad = new T.Group(), a = new T.Mesh(new T.BoxGeometry(2.7, 0.05, 2.3), new T.MeshStandardMaterial({ color: 0xf3f6f8, roughness: 0.8 })), b = new T.Mesh(new T.BoxGeometry(2.45, 0.06, 2.05), new T.MeshStandardMaterial({ color: 0x7c8794, roughness: 0.9 }));
   b.position.y = 0.01; a.receiveShadow = b.receiveShadow = true; pad.add(a, b); pad.position.set(PX, 0.03, PZ + z); root().add(pad); Z.padM = pad;
@@ -262,6 +263,7 @@ function progress() { // fait apparaître les dalles au bon moment
   const f = Z.flags, m = Z.d.mult, z = Z, sold = Z.d.crowd - Z.left, n = Z.k;
   const upCap = n % 2 === 0, canUp = upCap ? S.cap < 2 : S.spd < 2;
   if (!f.b1 && sold >= 3) { f.b1 = 1; addTile('belt1', -2.9, -1.1, PRICE.belt1, 'belt', 'Achète le tapis', () => { buildBelt(0); f.b1d = 1; }); }
+  if (lab('dam') >= 3 && Z.lvl && !Z.safe && !cine) { f.dm = 1; Z.tiles.find(t => t.id === 'dam')?.kill(); goo.n = 0; secure(); }
   if (!f.dm && Z.lvl && (sold >= 3 || n) && Z.left && !cine) { f.dm = 1; addTile('dam', -5.1, 5.55, PRICE.dam, 'dam', 'Renforce le réservoir', secure); }
   if (f.b1d && !f.m2 && Z.left) { f.m2 = 1; addTile('mach', 0.6, 5.6, PRICE.mach, 'up', 'Améliore la machine', () => { buildMachine(2); f.m2d = 1; });
     const c = Z.counters[1]; c.g = M.makeCounter(true); c.g.position.set(c.x, 0, CZ + zz(n)); root().add(c.g); popIn(c.g); c.blk = 1; block(c.x, CZ + zz(n), 1.45, 0.65);
@@ -312,7 +314,7 @@ function fluids(dt) {
   if (live && !Z.safe && (Z.flags.b1d || k)) Z.leakT -= dt * (Z.d.trait?.leak ? 1.6 : 1);
   if (Z.leakT < 4 && !Z.leak && live && !Z.safe) { Z.leak = 1; Z.leakZ = rnd(-3.4, 0.4); b.tb = 1.3; b.tr = 1; A.play('crack'); toast('Renforce vite le réservoir !'); toastT = 2.5; }
   if (Z.leak && Z.leakT < 0) {
-    if (Z.leak === 1) { Z.leak = 2; Z.pour = 150; shake = 0.35; A.play('burst'); waves.hit(1, (Z.leakZ + HALF) / DEPTH, 7, -9); }
+    if (Z.leak === 1) { Z.leak = 2; Z.pour = 150 >> lab('dam'); shake = 0.35; A.play('burst'); waves.hit(1, (Z.leakZ + HALF) / DEPTH, 7, -9); }
     if (Z.pour > 0) { Z.pf = (Z.pf || 0) + dt * 78; while (Z.pf > 1 && Z.pour > 0) { Z.pf--; Z.pour--; goo.add(-6.3, Z.leakZ + rnd(-0.5, 0.5), rnd(6, 13), rnd(-3.4, 3.4)); if (rnd() < 0.45) splash(-6.9, 0.9, z + Z.leakZ + rnd(-0.4, 0.4), 1, 2.4, rnd(3, 7)); } }
     else { Z.leak = 0; Z.leakT = rnd(60, 80); b.tb = Z.safe ? 0 : 0.12; b.tr = 0; }
   }
