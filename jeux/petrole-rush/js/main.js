@@ -232,7 +232,7 @@ const css = c => c, fogTo = new T.Color(0x5aa757);
 function newZone(k) {
   const d = zone(k), z = zz(k); syncChunks(k); ({ MX, MZ, PX, PZ, belts: BELTS } = d.L); S.gauge = Math.min(S.gauge, 0.99); goo.reset(z, d.liquid); waves.reset(); dropB.m.material.color.set(d.liquid[1]); $('gz').style.background = `linear-gradient(${css(d.liquid[2])}, ${css(d.liquid[1])} 45%, ${css(d.liquid[0])})`;
   goodsOld?.dispose(); goodsOld = goods.m.geometry; goods.geo(M.goodsGeo(d.kind, d.col)); goods.m.material = d.kind === 'can' ? M.mats.main : M.mats.shiny; fogTo.set(d.biome.fog);
-  Z = { leak: 0, leakT: 35 + lab('dam') * 15, safe: 0, sucked: 0, k, d, lvl: 0, produced: 0, total: d.crowd * PER, acc: 0, pad: 0, tiles: [], counters: CX.map(x => ({ x, stock: 0, t: 0, belt: null, built: false })), crowd: [], left: d.crowd, flags: {}, clear: false };
+  Z = { leak: 0, leakT: 22 + lab('dam') * 15, safe: 0, sucked: 0, k, d, lvl: 0, produced: 0, total: d.crowd * PER, acc: 0, pad: 0, tiles: [], counters: CX.map(x => ({ x, stock: 0, t: 0, belt: null, built: false })), crowd: [], left: d.crowd, flags: {}, clear: false };
   if (S.links) buildExport(false);
   const pad = new T.Group(), a = new T.Mesh(new T.BoxGeometry(2.7, 0.05, 2.3), new T.MeshStandardMaterial({ color: 0xf3f6f8, roughness: 0.8 })), b = new T.Mesh(new T.BoxGeometry(2.45, 0.06, 2.05), new T.MeshStandardMaterial({ color: 0x7c8794, roughness: 0.9 }));
   b.position.y = 0.01; a.receiveShadow = b.receiveShadow = true; pad.add(a, b); pad.position.set(PX, 0.03, PZ + z); root().add(pad); Z.padM = pad;
