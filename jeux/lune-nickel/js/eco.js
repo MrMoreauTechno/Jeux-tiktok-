@@ -1,75 +1,157 @@
 // Règles et prix du jeu. Aucun rendu ici : ce fichier peut tourner seul dans Node pour simuler une partie.
-// 1 unité de poussière = 1 m² nettoyé = 10 g.
 
-// w : largeur de brosse, bag : bac, sp : vitesse, reach : distance entre le joueur et la brosse, cam : recul de la caméra
-export const TOOLS = [
-  { id: 'dents', n: 'Brosse à dents', d: 'Officielle, règlementaire, ridicule.', cost: 0, w: 0.75, bag: 35, sp: 4.6, reach: 1.45, cam: 6.4 },
-  { id: 'ongles', n: 'Brosse à ongles', d: 'Un peu plus large. Un tout petit peu.', cost: 30, w: 1.15, bag: 70, sp: 4.8, reach: 1.35, cam: 6.7 },
-  { id: 'balayette', n: 'Balayette', d: 'Enfin un vrai coup de poignet.', cost: 140, w: 1.7, bag: 150, sp: 5, reach: 1.5, cam: 7.2 },
-  { id: 'balai', n: 'Grand balai', d: 'Le manche télescopique change tout.', cost: 520, w: 2.5, bag: 320, sp: 5.2, reach: 1.9, cam: 8 },
-  { id: 'laveuse', n: 'Autolaveuse', d: 'Deux disques qui tournent à fond.', cost: 2200, w: 3.5, bag: 800, sp: 5.6, reach: 1.9, cam: 9 },
-  { id: 'tornade', n: 'Rouleau Tornade', d: 'Un rouleau à moteur, large comme une voiture.', cost: 9000, w: 4.8, bag: 1900, sp: 6.2, reach: 1.8, cam: 10.4 },
-  { id: 'moto', n: 'Moto-balai', d: 'Les gaz à fond, la poussière derrière.', cost: 55000, w: 5.8, bag: 4500, sp: 10, reach: -2.3, cam: 11.5, ride: 1, turn: 3.2, r: 0.9 },
-  { id: 'camion', n: 'Camion-balai', d: 'Six tonnes de propreté.', cost: 350000, w: 8.4, bag: 12000, sp: 9.5, reach: 3.1, cam: 17, ride: 1, turn: 2.1, r: 1.8 },
-  { id: 'titan', n: 'Titan', d: 'Un rouleau de 13 mètres au bout d’une grue.', cost: 2400000, w: 13, bag: 40000, sp: 9, reach: 8.2, cam: 27, ride: 1, turn: 1.5, r: 3 },
+// ----- les objets à débloquer -------------------------------------------------
+// Poids max soulevé : 1 g pour le premier, puis à chaque objet × (1 + 0,1 × rang) + 33 %. La hausse s'emballe jusqu'à dépasser l'objectif.
+export const GOAL = 1e126, CAP = [1];
+while (CAP.at(-1) < GOAL) CAP.push(CAP.at(-1) * (1.33 + 0.1 * CAP.length));
+
+// kind : outil et engin se tiennent en main, robot et drone rejoignent l'équipe. m : modèle 3D.
+// w : largeur nettoyée, bag : bac (m²), sp : vitesse, reach : distance entre le joueur et la brosse, cam : recul de la caméra, fly : vole au-dessus des rochers
+const HAND = {
+  0: { reach: 1.45 }, 1: { reach: 1.35 }, 2: { reach: 1.5 }, 3: { reach: 1.9 }, 4: { reach: 1.9 }, 5: { reach: 1.8 }, 9: { reach: 1.7 }, 10: { reach: 2.6 },
+  6: { reach: -2.3, ride: 1, turn: 3.2, r: 0.9 }, 7: { reach: 3.1, ride: 1, turn: 2.1, r: 1.8 }, 8: { reach: 8.2, ride: 1, turn: 1.5, r: 3 }, 11: { reach: 0, ride: 1, turn: 3, r: 1.6, fly: 1 }, 12: { reach: 0.6, ride: 1, turn: 2.4, r: 1.6, fly: 1 },
+};
+const hand = (n, d, m, w, bag, sp, cam) => ({ n, d, kind: HAND[m].ride ? 'engin' : 'outil', m, w, bag, sp, cam, ...HAND[m] });
+export const OBJ = [
+  hand('Brosse à dents', 'Officielle, règlementaire, ridicule.', 0, 0.75, 35, 4.6, 6.4),
+  hand('Brosse à ongles', 'Un peu plus large. Un tout petit peu.', 1, 1.15, 60, 4.8, 6.7),
+  hand('Balayette', 'Enfin un vrai coup de poignet.', 2, 1.6, 100, 5, 7.2),
+  hand('Grand balai', 'Le manche télescopique change tout.', 3, 2.2, 170, 5.2, 7.8),
+  hand('Aspirateur-balai', 'Il aspire, donc il existe.', 9, 2.6, 260, 5.4, 8.2),
+  hand('Autolaveuse', 'Deux disques qui tournent à fond.', 4, 3.5, 420, 5.6, 9),
+  hand('Rouleau Tornade', 'Un rouleau à moteur, large comme une voiture.', 5, 4.8, 700, 6.2, 10.4),
+  hand('Canon à succion', 'Le réacteur est dans le bon sens. Normalement.', 10, 5.6, 1100, 6.6, 11),
+  hand('Moto-balai', 'Les gaz à fond, la poussière derrière.', 6, 5.8, 1700, 10, 11.5),
+  hand('Camion-balai', 'Six tonnes de propreté.', 7, 8.4, 3000, 9.5, 17),
+  hand('Titan', 'Un rouleau de 13 mètres au bout d’une grue.', 8, 13, 6000, 9, 27),
+  hand('Soucoupe', 'Elle aspire tout ce qui passe dessous. Même les vaches.', 11, 12, 8000, 13, 22),
+  { n: 'Robot Galette', d: 'Pose-le sur un secteur : il le finit, puis passe aux voisins.', kind: 'robot' },
+  { n: 'Robot Crêpe', d: 'Le même, en plus motivé.', kind: 'robot' },
+  { n: 'Robot Blini', d: 'Petit, rond, sans pitié.', kind: 'robot' },
+  { n: 'Drone Moustique', d: 'Il va chercher les objets lourds à ta place.', kind: 'drone' },
+  { n: 'Drone Frelon', d: 'Deux drones, deux fois plus de butin.', kind: 'drone' },
+  { n: 'Drone Pélican', d: 'Il ne mange que du métal.', kind: 'drone' },
 ];
-// m : part de valeur ajoutée par niveau
+{ // la suite est créée par règles : engin, robot, drone, outil, et on recommence avec un nouveau nom et de nouvelles couleurs
+  const EPI = ['Turbo', 'Méga', 'Comète', 'Plasma', 'Magnéto', 'Éclipse', 'Mars', 'Orion', 'Ion', 'Aurore', 'Soleil', 'Pulsar', 'Quasar', 'Nébuleuse', 'Supernova', 'Trou noir', 'Galaxie', 'Andromède', 'Antimatière', 'Hyperespace', 'Quanta', 'Tachyon', 'Cosmos', 'Paradoxe', 'Zénith', 'Multivers', 'Big Bang', 'Infini', 'Oméga', 'Néant', 'Absolu', 'Ultime', 'Final'];
+  const V = [['Manta', 12, 'Une aile qui rase le sol et avale tout.'], ['Soucoupe', 11, 'Le rayon est encore plus large.'], ['Titan', 8, 'Toujours plus long, toujours plus lourd.'], ['Camion', 7, 'Le coffre est plus grand à l’intérieur.']], H = [['Canon', 10, 'Il aspire ce qui n’existe pas encore.'], ['Rouleau', 5, 'Une seule passe suffit.']];
+  for (let i = OBJ.length; i < CAP.length; i++) {
+    const k = i - 18, q = k >> 2, e = EPI[q % EPI.length], t = 1 - Math.exp(-k / 45), w = 13.5 + 5 * t, bag = Math.round(9000 * (1 + k * 0.2)), sp = 12 + 5 * t;
+    if (k % 4 === 0) { const [n, m, d] = V[q % 4]; OBJ.push({ ...hand(`${n} ${e}`, d, m, w, bag, m > 8 ? sp : sp * 0.85, m === 8 ? 34 : m === 7 ? 33 : 21), pal: q + 1 }); }
+    else if (k % 4 === 1) OBJ.push({ n: `Robot ${e}`, d: 'Un robot aspirateur de plus, et toute la troupe accélère.', kind: 'robot' });
+    else if (k % 4 === 2) OBJ.push({ n: `Drone ${e}`, d: 'Un drone de plus, et tout l’essaim accélère.', kind: 'drone' });
+    else { const [n, m, d] = H[q % 2]; OBJ.push({ ...hand(`${n} ${e}`, d, m, w * 0.85, bag, sp * 0.8, 17), pal: q + 1 }); }
+  }
+}
+export const count = (S, kind) => OBJ.reduce((a, o, i) => a + (i <= S.best && o.kind === kind), 0);
+
+const MLV = 20, CROWN = 1.15; // niveau max d'une machine, effet d'une couronne
+// Prix : une surface à nettoyer × ce que vaut 1 m² au rang d'avant × les améliorations attendues à ce moment
+const WORK = [0, 26, 60, 120, 210, 360, 600, 950, 1700, 3000, 5200, 7000, 7500, 8500, 9500, 10500, 12000, 13500];
+const objCost = i => (WORK[i] ?? 15000 + 620 * (i - 17)) * CAP[i - 1] * boost(i);
+const boost = i => (1 + 0.1 * Math.min(100, i - 1)) * (1 + 2.6 * Math.max(0.03 * (i - 1), Math.min(MLV, (i - 8) / 2.1))) * CROWN ** (i / 6);
+OBJ.forEach((o, i) => { o.cost = i ? Math.round(objCost(i)) : 0; });
+// Une amélioration suit la même courbe : x est un rang, qui peut tomber entre deux objets
+const curve = x => { x = Math.min(x, OBJ.length - 1.001); const i = Math.max(1, Math.floor(x)); return OBJ[i].cost * (OBJ[Math.min(i + 1, OBJ.length - 1)].cost / OBJ[i].cost) ** (x - i); };
+const nice = v => { const p = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p; };
+
+// m : part de valeur ajoutée par niveau, at : rang où elle devient abordable
 export const MACHINES = [
-  { id: 'broyeur', n: 'Broyeur', d: 'Poussière en poudre fine', cost: 400, m: 0.4 },
-  { id: 'four', n: 'Four à verre', d: 'Poudre fondue en verre', cost: 2500, m: 0.7 },
-  { id: 'presse', n: 'Presse', d: 'Verre moulé en lentilles', cost: 24000, m: 1.1 },
-  { id: 'labo', n: 'Labo', d: 'Lentilles gravées en puces', cost: 190000, m: 1.8 },
-  { id: 'fusee', n: 'Atelier spatial', d: 'Puces montées en satellites', cost: 1400000, m: 3 },
+  { id: 'broyeur', n: 'Broyeur', d: 'Poussière en poudre fine', at: 3.6, m: 0.2 },
+  { id: 'four', n: 'Four à verre', d: 'Poudre fondue en verre', at: 6, m: 0.3 },
+  { id: 'presse', n: 'Presse', d: 'Verre moulé en lentilles', at: 9.2, m: 0.45 },
+  { id: 'labo', n: 'Labo', d: 'Lentilles gravées en puces', at: 13, m: 0.7 },
+  { id: 'fusee', n: 'Atelier spatial', d: 'Puces montées en satellites', at: 17, m: 1.1 },
 ];
-// max absent : amélioration infinie
+const c1 = v => v.toFixed(1).replace('.', ','), P = '\u00a0%';
+// at : rang de départ, by : rangs entre deux niveaux, c : part du prix de l'objet à ce rang
 export const UPS = [
-  { id: 'bac', tab: 'combi', n: 'Bac extensible', cost: 45, k: 1.62, t: l => `Bac +${Math.round((bagMul(l) - 1) * 100)} %` },
-  { id: 'poils', tab: 'combi', n: 'Poils plus longs', cost: 90, k: 2.1, max: 10, t: l => `Brosse +${l * 6} % de largeur` },
-  { id: 'bottes', tab: 'combi', n: 'Bottes à ressort', cost: 70, k: 1.95, max: 10, t: l => `Vitesse +${l * 6} %` },
-  { id: 'semelles', tab: 'combi', n: 'Semelles-brosses', cost: 110, k: 2.2, max: 10, t: l => `Chaque saut nettoie ${stomp(l).toFixed(1).replace('.', ',')} m autour de toi` },
-  { id: 'jet', tab: 'combi', n: 'Jetpack', cost: 180, k: 2, max: 8, t: l => `Garde le bouton de saut appuyé : ${(0.7 * l).toFixed(1).replace('.', ',')} s de vol` },
-  { id: 'radar', tab: 'combi', n: 'Radar à épaves', cost: 350, k: 2.4, max: 6, t: l => `Montre sur la carte les épaves à ${(l + 1) * SEC * 2} m` },
-  { id: 'rayon', tab: 'combi', n: 'Rayon de collecte', cost: 260, k: 2.3, max: 8, t: l => `Vend ton bac plein à distance, toutes les ${beamCd(l)} s` },
-  { id: 'recherche', tab: 'combi', n: 'Recherche', cost: 160, k: 1.8, t: l => `Toute la poussière vaut +${l * 15} %` },
-  { id: 'robot', tab: 'robots', n: 'Robot araignée', cost: 240, k: 2.3, max: 12, t: l => `${l} robot${l > 1 ? 's' : ''} qui nettoie${l > 1 ? 'nt' : ''} tout seul${l > 1 ? 's' : ''}` },
-  { id: 'rvit', tab: 'robots', n: 'Pattes rapides', cost: 450, k: 2, max: 12, need: 'robot', t: l => `Robots +${l * 12} % de vitesse` },
-  { id: 'rlarg', tab: 'robots', n: 'Pieds larges', cost: 600, k: 2.1, max: 10, need: 'robot', t: l => `Robots +${l * 15} % de largeur` },
+  { id: 'recherche', tab: 'combi', n: 'Recherche', at: 1.6, by: 1.35, c: 0.45, max: 100, t: l => `Tout ce que tu ramasses vaut +${l * 15}${P}` },
+  { id: 'bac', tab: 'combi', n: 'Bac extensible', at: 1.4, by: 1.5, c: 0.4, max: 30, t: l => `Bac +${Math.round((bagMul(l) - 1) * 100)}${P}` },
+  { id: 'aimant', tab: 'combi', n: 'Aimant à butin', at: 2.6, by: 2.4, c: 0.45, max: 12, t: l => `Attire les objets à ${c1(magnet(l))} m autour de toi` },
+  { id: 'poils', tab: 'combi', n: 'Poils plus longs', at: 2.2, by: 2.2, c: 0.5, max: 10, t: l => `Largeur nettoyée +${l * 6}${P}` },
+  { id: 'bottes', tab: 'combi', n: 'Bottes à ressort', at: 2, by: 2, c: 0.4, max: 10, t: l => `Vitesse +${l * 6}${P}` },
+  { id: 'semelles', tab: 'combi', n: 'Semelles-brosses', at: 2.4, by: 2.5, c: 0.4, max: 10, t: l => `Chaque saut nettoie ${c1(stomp(l))} m autour de toi` },
+  { id: 'jet', tab: 'combi', n: 'Jetpack', at: 3.2, by: 3, c: 0.5, max: 8, t: l => `Garde le bouton de saut appuyé : ${c1(0.7 * l)} s de vol` },
+  { id: 'rayon', tab: 'combi', n: 'Rayon de collecte', at: 4.4, by: 2.6, c: 0.7, max: 8, t: l => `Vend ton bac plein à distance, toutes les ${beamCd(l)} s` },
+  { id: 'radar', tab: 'combi', n: 'Radar à épaves', at: 4, by: 4, c: 0.4, max: 6, t: l => `Montre sur la carte les épaves à ${(l + 1) * SEC * 2} m` },
+  { id: 'aspi', tab: 'robots', n: 'Robot aspirateur', at: 3, by: 3, c: 0.8, max: 10, t: l => `${l} à poser où tu veux, avec sa station` },
+  { id: 'robot', tab: 'robots', n: 'Robot araignée', at: 6, by: 3, c: 0.9, max: 12, t: l => `${l} araignée${l > 1 ? 's' : ''} qui nettoie${l > 1 ? 'nt' : ''} autour de la base` },
+  { id: 'rvit', tab: 'robots', n: 'Moteurs rapides', at: 4, by: 2.3, c: 0.45, max: 12, t: l => `Tous les robots vont ${l * 12}${P} plus vite` },
+  { id: 'rlarg', tab: 'robots', n: 'Brosses larges', at: 4.6, by: 2.6, c: 0.5, max: 10, t: l => `Tous les robots nettoient ${l * 15}${P} plus large` },
+  { id: 'rbac', tab: 'robots', n: 'Grands réservoirs', at: 4.3, by: 3, c: 0.4, max: 10, t: l => `Réservoir des robots et de leurs stations +${l * 40}${P}` },
+  { id: 'dvit', tab: 'robots', n: 'Hélices turbo', at: 16, by: 3.5, c: 0.45, max: 10, need: 15, t: l => `Drones ${l * 15}${P} plus rapides, portée ${droneR(l)} m` },
 ];
 export const SEC = 32; // côté d'un secteur, en mètres
-export const bagMul = l => Math.pow(1.3, l);
+export const bagMul = l => 1.22 ** l;
+export const magnet = l => (l ? 1 + l * 0.75 : 0);
 export const stomp = l => (l ? 1.5 + l * 0.5 : 0);
 export const beamCd = l => [0, 40, 30, 22, 16, 12, 8, 5, 2][l];
-export const cost = (u, l) => Math.round(u.cost * Math.pow(u.k, l));
-export const machCost = (m, l) => Math.round(m.cost * Math.pow(1.9, l));
+export const droneR = l => 45 + l * 6;
+export const cost = (u, l) => nice(u.c * curve(u.at + l * u.by));
+export const machCost = (m, l) => nice(0.8 * curve(m.at + l * 2.1));
 
-export const newGame = () => ({ v: 2, money: 0, earned: 0, tool: 0, best: 0, up: {}, mach: {}, bag: 0, bagV: 0, belt: 0, time: 0, area: 0, done: 0, crowns: 0, wrecks: 0, tuto: 0, seen: Date.now() });
-export const lv = (S, id) => S.up[id] || 0;
-export const bagCap = S => Math.round(TOOLS[S.tool].bag * bagMul(lv(S, 'bac')));
-export const width = S => TOOLS[S.tool].w * (1 + 0.06 * lv(S, 'poils'));
-export const speed = S => TOOLS[S.tool].sp * (1 + 0.06 * lv(S, 'bottes'));
-// Plus on va loin, plus la poussière est riche (d = distance à la base, en secteurs)
-export const rich = d => Math.pow(1 + d, 1.35);
-// Une couronne = tous les secteurs à la même distance de la base. La finir augmente la valeur de tout, pour toujours.
-export const CROWN = 1.35;
-export const crownMul = S => Math.pow(CROWN, S.crowns);
-export const value = S => crownMul(S) * (1 + 0.15 * lv(S, 'recherche'));
-export const factory = S => MACHINES.reduce((a, m) => a + (S.mach[m.id] || 0) * m.m, 0); // valeur ajoutée par l'usine
-export const robotW = S => 1.7 * (1 + 0.15 * lv(S, 'rlarg'));
-export const robotV = S => 2.1 * (1 + 0.12 * lv(S, 'rvit'));
-export const sectorBonus = (S, d) => Math.round(260 * rich(d) * value(S));
-export const crownBonus = (S, d) => Math.round(1500 * d * rich(d) * value(S));
-export const wreckBonus = (S, d) => Math.round(420 * rich(d) * value(S) * (1 + S.best * 0.3));
-
-const SUF = ['', 'k', 'M', 'Md', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
-export function fmt(n) {
-  if (!Number.isFinite(n)) return '∞';
-  if (n < 1e4) return Math.floor(n).toLocaleString('fr-FR').replace(/\s/g, '\u202f');
-  const e = Math.floor(Math.log10(n) / 3 + 1e-9);
-  if (e >= SUF.length) return n.toExponential(1).replace('.', ',').replace('e+', 'e');
-  const v = n / 10 ** (e * 3);
-  return (v < 100 ? (Math.floor(v * 10) / 10).toString().replace('.', ',') : Math.floor(v)) + '\u202f' + SUF[e];
+export const newGame = () => ({ v: 3, money: 0, earned: 0, mass: 0, tool: 0, best: 0, up: {}, mach: {}, bag: 0, bagV: 0, belt: 0, time: 0, area: 0, loot: 0, done: 0, crowns: 0, wrecks: 0, tuto: 0, docks: [], seen: Date.now() });
+// Anciennes parties : 9 outils et une poussière à 10 g le m². On garde l'outil, les améliorations et la même avance vers l'objet suivant.
+export function upgradeSave(o) {
+  const best = [0, 1, 2, 3, 5, 6, 8, 9, 10], was = [30, 140, 520, 2200, 9000, 55000, 350000, 2400000, 2e7], up = {};
+  for (const u of UPS) if (o.up?.[u.id]) up[u.id] = Math.min(u.max, o.up[u.id]);
+  const b = best[o.best | 0] ?? 0, k = Math.min(0.95, (o.money || 0) / (was[o.best | 0] || 1)), mass = (o.area || 0) * DUST * CAP[b] * 0.4;
+  return { ...newGame(), time: o.time || 0, area: o.area || 0, wrecks: o.wrecks || 0, tuto: (o.tuto || 0) & 31, px: o.px, pz: o.pz, seen: o.seen || Date.now(), up, mach: { ...o.mach }, best: b, tool: best[o.tool | 0] ?? 0, money: Math.round(k * OBJ[b + 1].cost), mass };
 }
-export const kg = u => (u < 100 ? `${Math.floor(u) * 10} g` : u < 1e5 ? `${(u / 100).toFixed(u < 1000 ? 2 : 1).replace('.', ',')} kg` : `${(u / 1e5).toFixed(1).replace('.', ',')} t`);
+export const lv = (S, id) => S.up[id] || 0;
+export const cap = S => CAP[S.best];
+export const DUST = 0.02, PRICE = 50; // 1 m² de poussière pèse 2 % du poids max, 1 g rapporte 50 pièces
+export const dustG = S => DUST * cap(S);
+export const bagCap = S => Math.round(OBJ[S.tool].bag * bagMul(lv(S, 'bac')));
+export const width = S => OBJ[S.tool].w * (1 + 0.06 * lv(S, 'poils'));
+export const speed = S => OBJ[S.tool].sp * (1 + 0.06 * lv(S, 'bottes'));
+// Avancement en échelle logarithmique : chaque zéro de plus compte autant que le précédent
+export const progress = S => Math.min(1, Math.log10(1 + S.mass) / Math.log10(GOAL));
+// Plus on va loin, plus la poussière est dense (d = distance à la base, en secteurs)
+export const rich = d => (1 + d) ** 0.4;
+// Une couronne = tous les secteurs à la même distance de la base. La finir augmente la valeur de tout, pour toujours.
+export { CROWN, MLV };
+export const crownMul = S => CROWN ** S.crowns;
+export const value = S => PRICE * crownMul(S) * (1 + 0.15 * lv(S, 'recherche')); // pièces par gramme
+export const factory = S => MACHINES.reduce((a, m) => a + (S.mach[m.id] || 0) * m.m, 0); // valeur ajoutée par l'usine
+export const botW = S => 1.7 * (1 + 0.15 * lv(S, 'rlarg')) * (1 + 0.03 * count(S, 'robot'));
+export const botV = S => 2.1 * (1 + 0.12 * lv(S, 'rvit')) * (1 + 0.03 * count(S, 'robot'));
+export const botBag = S => 70 * (1 + 0.4 * lv(S, 'rbac')) * (1 + 0.1 * count(S, 'robot')); // m²
+export const stock = S => Math.min(24, lv(S, 'aspi') + count(S, 'robot')); // robots aspirateurs possédés
+export const drones = S => Math.min(12, count(S, 'drone'));
+export const droneV = S => 13 * (1 + 0.15 * lv(S, 'dvit')) * (1 + 0.03 * count(S, 'drone'));
+// Bonus, comptés en m² de poussière du moment
+export const sectorBonus = (S, d) => Math.round(260 * rich(d) * dustG(S) * value(S));
+export const crownBonus = (S, d) => Math.round(1500 * d * rich(d) * dustG(S) * value(S));
+export const wreckBonus = (S, d) => Math.round((420 + 130 * Math.min(S.best, 20)) * rich(d) * dustG(S) * value(S));
+
+// ----- écriture des nombres ------------------------------------------------------
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹', sup = n => String(n).replace(/\d/g, d => SUP[d]), NB = '\u202f', cut = v => (v < 100 ? (Math.floor(v * 10 + 1e-9) / 10).toString().replace('.', ',') : String(Math.floor(v)));
+const SUF = ['', 'k', 'M', 'Md', 'T', 'Qa', 'Qi', 'Sx', 'Sp'], sci = n => { const e = Math.floor(Math.log10(n) + 1e-12); return `${cut(n / 10 ** e)}×10${sup(e)}`; };
+export function fmt(n) {
+  if (!Number.isFinite(n)) return '∞'; if (n < 1e4) return Math.floor(n).toLocaleString('fr-FR').replace(/\s/g, NB);
+  const e = Math.floor(Math.log10(n) / 3 + 1e-9); return e < SUF.length ? cut(n / 10 ** (e * 3)) + NB + SUF[e] : sci(n);
+}
+export const kg = g => (g < 10 ? `${(Math.floor(g * 100) / 100).toString().replace('.', ',')} g` : g < 1000 ? `${Math.floor(g)} g` : g < 1e6 ? `${cut(g / 1e3)} kg` : g < 1e12 ? `${fmt(g / 1e6)} t` : `${sci(g)} g`);
+export const full = n => { if (n < 1e15) return String(Math.floor(Math.max(0, n))).replace(/\B(?=(\d{3})+$)/g, NB); const [m, e] = n.toExponential(5).split('e+'); return m.replace('.', '').padEnd(+e + 1, '0').replace(/\B(?=(\d{3})+$)/g, NB); };
+
+// ----- le butin : ce qu'on trouve par terre ------------------------------------------
+// Vraies masses en grammes jusqu'à l'Univers observable. Après, la science n'a pas d'avis.
+export const LOOT = [
+  [0.1, 'Grain de météorite', 'caillou'], [0.4, 'Miette de Lune', 'caillou'], [0.8, 'Petite vis', 'vis'], [2.5, 'Pièce rouge', 'piece'], [5, 'Bille', 'bille'], [12, 'Boulon', 'vis'], [20, 'Pièce d’or', 'piece'], [46, 'Balle de golf', 'golf'], [120, 'Clé de rover', 'cle'], [350, 'Canette', 'canette'],
+  [900, 'Clé à molette', 'cle'], [2500, 'Boîte de conserve', 'canette'], [6000, 'Casque perdu', 'casque'], [2e4, 'Pneu de rover', 'pneu'], [6e4, 'Fût de carburant', 'fut'], [1.5e5, 'Caisse de ravitaillement', 'caisse'], [4e5, 'Rover', 'rover'], [1.4e6, 'Voiture', 'voiture'], [5e6, 'Satellite', 'satellite'], [2e7, 'Capsule', 'capsule'],
+  [1e8, 'Fusée', 'fusee'], [4e8, 'Station spatiale', 'station'], [3e9, 'Fusée géante', 'fusee'], [1e10, 'Tour Eiffel', 'tour'], [4e11, 'Gratte-ciel', 'immeuble'], [6e12, 'Grande Pyramide', 'pyramide'], [2e14, 'Colline', 'mont'], [1e16, 'Montagne', 'mont'], [1e18, 'Comète', 'comete'], [1e20, 'Astéroïde', 'asteroide'], [1e23, 'Planète naine', 'pluton'],
+  [7e25, 'Autre Lune', 'lune'], [6e26, 'Mars', 'mars'], [6e27, 'Terre', 'terre'], [1e29, 'Neptune', 'neptune'], [5.7e29, 'Saturne', 'saturne'], [1.9e30, 'Jupiter', 'jupiter'], [2e32, 'Naine rouge', 'naine'], [2e33, 'Soleil', 'soleil'], [4e34, 'Géante bleue', 'geante'], [2e36, 'Trou noir', 'trou'], [1e38, 'Nébuleuse', 'nebuleuse'], [8e39, 'Trou noir géant', 'trou'], [1e42, 'Galaxie naine', 'galaxie'], [2e45, 'Voie lactée', 'galaxie'], [1e48, 'Amas de galaxies', 'amas'], [1e51, 'Superamas', 'amas'], [1e56, 'Univers observable', 'univers'],
+  [1e60, 'Univers d’à côté', 'univers'], [1e64, 'Grappe d’univers', 'multivers'], [1e68, 'Multivers', 'multivers'], [1e72, 'Univers en conserve', 'canette'], [1e76, 'Dé de la réalité', 'de'], [1e80, 'Bille des dieux', 'bille'], [1e84, 'Cube du temps', 'cube'], [1e88, 'Big Bang en bocal', 'bocal'], [1e92, 'Sablier éternel', 'sablier'], [1e96, 'Écrou de l’espace-temps', 'vis'], [1e100, 'Gogol de poussière', 'mouton'], [1e104, 'Pièce de l’infini', 'piece'], [1e108, 'Casque du Créateur', 'casque'], [1e112, 'Clé de l’Univers', 'cle'], [1e116, 'Dé du destin', 'de'], [1e120, 'Trou noir de trous noirs', 'trou'], [1e126, 'La Poussière ultime', 'mouton'],
+].map(([m, n, g]) => ({ m, n, g }));
+const lootAt = w => { let b = 0, d = 1e9; for (let i = 0; i < LOOT.length; i++) { const q = Math.abs(Math.log(LOOT[i].m / w)); if (q < d) { d = q; b = i; } } return b; };
+// Contenu d'un secteur au rang L : [x, z, poids, sorte, angle]. Les 2 premiers sont trop lourds pour ce rang : de quoi donner envie du suivant.
+export function lootOf(sx, sz, L) {
+  const r = seeded(hash(sx, sz, 900 + L) * 1e9 | 0), c = CAP[L], up = CAP[Math.min(L + 1, CAP.length - 1)] / c, o = [], n = 11 + Math.floor(r() * 4);
+  for (let i = 0; i < n; i++) { const w = i < 2 ? c * (1.08 + r() * Math.min(up, 6) * 0.9) : c * (0.05 + 0.95 * r() ** 1.3); o.push([sx * SEC + (r() - 0.5) * (SEC - 3), sz * SEC + (r() - 0.5) * (SEC - 3), w, lootAt(w), r() * 6.28]); }
+  return o;
+}
 
 // Tout le reste du monde se calcule à partir des coordonnées : sans fin, et toujours pareil au même endroit.
 export function hash(i, j, s) { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); h = Math.imul(h ^ (h >>> 16), 2246822519); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; }

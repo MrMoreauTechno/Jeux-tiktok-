@@ -29,7 +29,7 @@ const bank = {
   buy: () => { noise(0.3, 0.25, 3000, 600); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.28, f, i * 0.07)); },
   jump: () => { noise(0.35, 0.22, 500, 2400); tone(160, 0.35, 'sine', 0.22, 330); }, land: () => { noise(0.4, 0.55, 1500, 200); tone(95, 0.35, 'sine', 0.5, 42); },
   jet: () => noise(0.16, 0.2, 900, 500),
-  gem: n => [0, 2, 4].forEach((i, j) => tone(pent(n % 5 + i) * 2, 0.35, 'sine', 0.2, pent(n % 5 + i) * 2, j * 0.06)),
+  gem: n => { const f = pent(Math.min(n, 14)); tone(f, 0.12, 'triangle', 0.18, f * 1.5); tone(f * 2, 0.3, 'sine', 0.14, f * 2, 0.05); },
   beam: () => { tone(220, 1, 'sawtooth', 0.06, 1320); tone(440, 1.1, 'sine', 0.2, 1760); noise(0.9, 0.12, 700, 5000); },
   wave: () => { noise(1.6, 0.7, 4200, 200); tone(70, 1.4, 'sine', 0.6, 32); [392, 494, 587, 784, 988, 1175].forEach((f, i) => tone(f, 0.7, 'triangle', 0.24, f, 0.25 + i * 0.1)); },
 };

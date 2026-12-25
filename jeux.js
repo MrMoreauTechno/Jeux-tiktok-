@@ -17,7 +17,7 @@ const JEUX = [
   {
     dossier: 'lune-nickel',
     nom: 'Lune Nickel',
-    texte: 'Nettoie la Lune, de la brosse à dents au rouleau géant.',
+    texte: 'Nettoie la Lune et ramasse tout, de la petite vis à l’Univers.',
     decrit: 'Un astronaute pousse un grand balai dans la poussière de la Lune, entouré de robots araignées, avec la Terre dans le ciel',
     progres() {
       const partie = JSON.parse(localStorage.getItem('lune-nickel-1'));
