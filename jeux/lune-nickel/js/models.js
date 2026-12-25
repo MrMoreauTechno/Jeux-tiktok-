@@ -13,7 +13,7 @@ export const PAL = { w: '#f4f5fa', w2: '#d5d8e4', ink: '#262a42', dk: '#14151f',
 const { w: WH, w2: W2, ink: IK, dk: DK, co: CO, mi: MI, gr: GR } = PAL;
 export const mats = {
   main: new T.MeshPhongMaterial({ vertexColors: true, shininess: 42, specular: 0x34343c }), glow: new T.MeshBasicMaterial({ vertexColors: true }),
-  glass: new T.MeshPhongMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.32, shininess: 120, specular: 0xffffff, depthWrite: false }),
+  glass: new T.MeshPhongMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.3, shininess: 90, specular: 0x4a5560, depthWrite: false }),
   ghost: new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), // invisible, mais garde son ombre (vue à la première personne)
 };
 const H = Math.PI / 2;
@@ -29,11 +29,11 @@ export function merge(L) {
 }
 export function solid(L, glow, sh = true) { const m = new T.Mesh(merge(L), mats.main); m.castShadow = sh; m.receiveShadow = true; if (glow) m.add(new T.Mesh(merge(glow), mats.glow)); return m; }
 export function rod(a, b, r, color, n = 8) { const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A), g = new T.CylinderGeometry(r, r, d.length(), n); g.applyMatrix4(new T.Matrix4().compose(A.add(B).multiplyScalar(0.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()), new T.Vector3(1, 1, 1))); return part(g, color); }
-const lathe = (pts, n = 24) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
+export const lathe = (pts, n = 24) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
 export class Batch { // lot d'objets identiques dessinés en une fois
-  constructor(scene, geo, max, sh = true, mat = mats.main) { const m = this.m = new T.InstancedMesh(geo, mat, max); m.castShadow = sh; m.receiveShadow = sh; m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); this.max = max; this.n = 0; scene.add(m); }
-  begin() { this.n = 0; } add(x) { if (this.n < this.max) this.m.setMatrixAt(this.n++, x); }
-  end() { const a = this.m.instanceMatrix; this.m.count = this.n; this.m.visible = this.n > 0; a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 16); a.needsUpdate = true; }
+  constructor(scene, geo, max, sh = true, mat = mats.main, tint = false) { const m = this.m = new T.InstancedMesh(geo, mat, max); if (tint) { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); m.instanceColor.setUsage(T.DynamicDrawUsage); } m.castShadow = sh; m.receiveShadow = sh; m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); this.max = max; this.n = 0; scene.add(m); }
+  begin() { this.n = 0; } add(x, c) { if (this.n >= this.max) return; if (c) this.m.setColorAt(this.n, c); this.m.setMatrixAt(this.n++, x); }
+  end() { const a = this.m.instanceMatrix; this.m.count = this.n; this.m.visible = this.n > 0; a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 16); a.needsUpdate = true; const c = this.m.instanceColor; if (c) { c.clearUpdateRanges(); c.addUpdateRange(0, this.n * 3); c.needsUpdate = true; } }
 }
 // ----- brosses --------------------------------------------------------------
 function bristles(w, d, h, c1, c2, nx, nz, y = 0) { const p = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = (i + 0.5) / nx - 0.5, z = (j + 0.5) / nz - 0.5; p.push(part(cy(w / nx * 0.36, w / nx * 0.56, h, 5), (i + j) % 2 ? c1 : c2, [x * w * 0.94, y + h / 2, z * d * 0.88], [z * -0.35, 0, x * 0.3])); } return p; }
@@ -44,8 +44,14 @@ function roller(w, r, c1, c2) { // rouleau de poils en spirale
 }
 const wheel = (r, w, c = WH) => [part(tor(r * 0.76, r * 0.25, 9, 22), DK, [0, 0, 0], [0, H, 0], [1, 1, w / r / 0.5]), part(cy(r * 0.56, r * 0.56, w * 0.8, 16), c, [0, 0, 0], [0, 0, H]), part(cy(r * 0.18, r * 0.18, w * 1.05, 8), CO, [0, 0, 0], [0, 0, H])];
 // Chaque outil : g (posé dans le repère du joueur), spin (ce qui tourne), hands (où vont les mains)
-export function makeTool(i, w) {
-  const g = new T.Group(), spin = [], z = [1.45, 1.35, 1.5, 1.9, 1.9, 1.8, -2.3, 3.1, 8.2][i], add = (m, x = 0, y = 0, zz = 0) => { m.position.set(x, y + (m.position.y || 0), zz); g.add(m); return m; };
+const TINT = [['#ff5a48', '#2fd9b0', '#f4f5fa'], ['#8a5cff', '#ffd34d', '#f4f5fa'], ['#ff9d1f', '#39c6ff', '#fff4dc'], ['#18b98f', '#ff6fb5', '#f0fff9'], ['#2f6bff', '#ff8a1f', '#e9f0ff'], ['#ffd34d', '#ff4a3d', '#2b2f47'], ['#ff5fa8', '#8dff5a', '#fff0f7'], ['#39d5ff', '#c86bff', '#1d2036'], ['#e8c14a', '#7fffe0', '#4a1f6e']];
+function tint(g, k) { // autres couleurs pour les objets créés par règles
+  const from = [CO, MI, WH].map(c => new T.Color(c)), to = TINT[k % TINT.length].map(c => new T.Color(c)); g.traverse(o => { const a = o.geometry?.attributes.color; if (!a) return; for (let i = 0; i < a.count; i++) for (let n = 0; n < 3; n++) if (Math.abs(a.getX(i) - from[n].r) + Math.abs(a.getY(i) - from[n].g) + Math.abs(a.getZ(i) - from[n].b) < 0.01) { a.setXYZ(i, to[n].r, to[n].g, to[n].b); break; } });
+}
+// w : largeur par rapport au modèle d'origine, pal : jeu de couleurs
+export const NATIVE = { 5: 4.8, 7: 8.4, 8: 13, 10: 5.6, 11: 12, 12: 13.5 };
+export function makeTool(i, w, pal = 0) {
+  const g = new T.Group(), spin = [], z = [1.45, 1.35, 1.5, 1.9, 1.9, 1.8, -2.3, 3.1, 8.2, 1.7, 2.6, 0, 0.6][i], add = (m, x = 0, y = 0, zz = 0) => { m.position.set(x, y + (m.position.y || 0), zz); g.add(m); return m; };
   const head = new T.Group(); g.add(head);
   if (i === 0) head.add(solid([part(rb(0.36, 0.1, 0.92, 0.05), WH, [0, 0.25, z]), ...bristles(0.32, 0.84, 0.2, MI, WH, 4, 9).map(p => p.translate(0, 0, z)), part(cap(0.055, 0.55), WH, [0, 0.42, z - 0.66], [-1.05, 0, 0]), part(cap(0.085, 0.62), CO, [0, 0.76, 0.42], [-0.95, 0, 0]), part(rb(0.09, 0.03, 0.3, 0.015), WH, [0, 0.85, 0.42], [0.62, 0, 0])]));
   if (i === 1) head.add(solid([part(rb(1.12, 0.17, 0.5, 0.08), CO, [0, 0.32, z]), part(rb(0.7, 0.1, 0.3, 0.05), IK, [0, 0.43, z]), ...bristles(1.08, 0.46, 0.25, WH, W2, 10, 4).map(p => p.translate(0, 0, z)), rod([0, 0.42, z], [0, 0.98, 0.35], 0.05, WH), rod([0, 0.75, 0.75], [0, 1.02, 0.27], 0.075, IK)]));
@@ -79,8 +85,28 @@ export function makeTool(i, w) {
       part(new T.CylinderGeometry(1.32, 1.32, 13.1, 24, 1, false, 0, Math.PI), WH, [0, 1.15, z], [0, 0, H]), ...Array.from({ length: 9 }, (_, k) => part(new T.CylinderGeometry(1.36, 1.36, 0.16, 24, 1, false, 0, Math.PI), IK, [-6 + k * 1.5, 1.15, z], [0, 0, H])), ...[-1, 1].flatMap(s => [part(cy(1.35, 1.35, 0.22, 28), IK, [s * 6.6, 1.15, z], [0, 0, H]), part(tor(0.8, 0.14, 8, 26), CO, [s * 6.73, 1.15, z], [0, H, 0])])], [part(cy(0.35, 0.35, 0.24, 16), MI, [6.7, 1.15, z], [0, 0, H]), part(cy(0.35, 0.35, 0.24, 16), MI, [-6.7, 1.15, z], [0, 0, H]), part(sp(0.16, 10, 8), CO, [0, 7.65, -0.3]), part(bx(2.6, 0.12, 0.03), MI, [0, 3.3, -0.88])]));
     const r = add(roller(12.9, 1.08, CO, '#c93325'), 0, 0, z); r.userData = { ax: 'x', v: 6 }; spin.push(r);
   }
-  g.scale.x = i < 6 ? w : 1; // « Poils plus longs » élargit l'outil
-  const hands = [[0.16, 0.86, 0.36, -0.14, 0.98, 0.2], [0.07, 0.9, 0.42, -0.07, 1, 0.28], [0.07, 0.98, 0.5, -0.07, 1.08, 0.3], [0.07, 1.12, 0.45, -0.07, 1.3, 0], [0.38, 1.12, 0.48, -0.38, 1.12, 0.48], [0.38, 1.12, 0.48, -0.38, 1.12, 0.48], [0.42, 1.42, 0.7, -0.42, 1.42, 0.7]][i];
+  if (i === 9) { // aspirateur-balai
+    head.add(solid([part(rb(2.6, 0.16, 0.5, 0.07), WH, [0, 0.16, z]), part(rb(2.62, 0.07, 0.52, 0.03), CO, [0, 0.1, z]), part(rb(0.5, 0.2, 0.3, 0.08), IK, [0, 0.3, z - 0.06]), rod([0, 0.32, z - 0.08], [0, 0.86, 0.95], 0.075, GR), part(cy(0.2, 0.2, 0.72, 18), WH, [0, 0.98, 0.72], [-0.95, 0, 0]), part(cy(0.21, 0.21, 0.1, 18), CO, [0, 0.9, 0.84], [-0.95, 0, 0]), part(cy(0.13, 0.2, 0.14, 18), IK, [0, 1.2, 0.4], [-0.95, 0, 0]), rod([0, 1.1, 0.5], [0, 1.02, 0.16], 0.05, IK)], [part(bx(1.8, 0.04, 0.02), MI, [0, 0.2, z + 0.255]), part(cy(0.215, 0.215, 0.05, 18), MI, [0, 0.8, 0.98], [-0.95, 0, 0])]));
+    const r = roller(2.4, 0.11, MI, WH); r.position.set(0, 0.1, z + 0.2); r.userData = { ax: 'x', v: 16 }; head.add(r); spin.push(r);
+  }
+  if (i === 10) { // canon à succion : un réacteur monté à l'envers
+    head.add(solid([part(lathe([[0.34, 0], [0.5, 0.3], [0.56, 0.9], [0.44, 1.15], [0.4, 1.15], [0.5, 0.85], [0.3, 0.1]], 24), WH, [0, 0.95, 0.35], [H, 0, 0]), part(tor(0.5, 0.07, 8, 26), CO, [0, 0.95, 1.46]), part(cy(0.36, 0.24, 0.3, 18), IK, [0, 0.95, 0.24], [H, 0, 0]), ...[-1, 1].flatMap(s => [rod([s * 0.36, 0.86, 1.4], [s * 2.55, 0.5, z - 0.05], 0.1, W2), rod([s * 0.3, 0.75, 1.4], [s * 1.2, 0.4, z - 0.05], 0.08, W2), part(cy(0.15, 0.15, 0.34, 10), IK, [s * 0.42, 1, 0.5]), part(cy(0.3, 0.3, 0.14, 18), CO, [s * 2.8, 0.36, z], [0, 0, H])]), part(new T.CylinderGeometry(0.34, 0.34, 5.6, 18, 1, false, 0, Math.PI), WH, [0, 0.34, z], [0, 0, H]), part(rb(5.4, 0.08, 0.14, 0.03), IK, [0, 0.69, z]), rod([-0.4, 1.12, 0.48], [0.4, 1.12, 0.48], 0.055, DK)], [part(bx(5, 0.05, 0.03), MI, [0, 0.42, z + 0.335]), part(tor(0.38, 0.03, 6, 24), MI, [0, 0.95, 1.5])]));
+    const f = new T.Group(); for (let k = 0; k < 9; k++) f.add(new T.Mesh(part(rb(0.1, 0.4, 0.03, 0.01), GR, [Math.sin(k * 0.698) * 0.22, Math.cos(k * 0.698) * 0.22, 0], [0.5, 0, -k * 0.698]), mats.main)); f.position.set(0, 0.95, 1.38); f.userData = { ax: 'z', v: 18 }; head.add(f); spin.push(f);
+  }
+  if (i === 11) { // soucoupe : tout le disque aspire
+    g.add(solid([part(lathe([[0, -0.35], [2.2, -0.3], [5.1, 0.06], [5.95, 0.2], [6, 0.28], [5.9, 0.36], [4.6, 0.62], [2.1, 1.05], [1.2, 1.1]], 44), WH), part(tor(5.95, 0.12, 8, 60), CO, [0, 0.28, 0], [H, 0, 0]), part(tor(1.35, 0.13, 8, 30), CO, [0, 1.08, 0], [H, 0, 0]), part(tor(3.6, 0.07, 6, 44), IK, [0, 0.82, 0], [H, 0, 0]), part(cy(1.25, 1.25, 0.1, 24), IK, [0, 1.05, 0]), part(rb(0.8, 0.5, 0.3, 0.08), IK, [0, 1.35, 0.72]), ...Array.from({ length: 8 }, (_, k) => part(rb(0.24, 0.06, 1.5, 0.03), W2, [Math.sin(k * 0.785) * 2.9, 0.92, Math.cos(k * 0.785) * 2.9], [0.16, k * 0.785, 0]))], [part(tor(4.3, 0.1, 6, 50), MI, [0, -0.06, 0], [H, 0, 0]), part(tor(2.2, 0.08, 6, 36), MI, [0, -0.33, 0], [H, 0, 0]), part(bx(0.5, 0.04, 0.02), MI, [0, 1.5, 0.88])]));
+    const l = new T.Group(); l.add(new T.Mesh(merge(Array.from({ length: 16 }, (_, k) => part(sp(0.17, 10, 8), k % 2 ? MI : '#ffd34d', [Math.sin(k * 0.3927) * 5.3, 0.52, Math.cos(k * 0.3927) * 5.3], [0, 0, 0], [1, 0.6, 1]))), mats.glow)); l.userData = { ax: 'y', v: 1.6 }; g.add(l); spin.push(l);
+    const d = new T.Mesh(new T.SphereGeometry(1.32, 24, 14, 0, 6.29, 0, H), mats.glass); d.position.y = 1.1; d.scale.y = 1.25; g.add(d);
+    const c = new T.CylinderGeometry(4.2, 5.8, 1.25, 40, 1, true), q = c.attributes.position, a = []; for (let k = 0; k < q.count; k++) a.push(0.18, 0.95, 0.75, q.getY(k) > 0 ? 0.34 : 0.02); c.setAttribute('color', new T.Float32BufferAttribute(a, 4)); const b = new T.Mesh(c, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide })); b.position.y = -0.65; g.add(b);
+  }
+  if (i === 12) { // manta : une aile, un astronaute debout dessus
+    const s = new T.Shape(); s.moveTo(0, 2.1); s.bezierCurveTo(2.4, 1.9, 5, 0.6, 6.75, 0.35); s.lineTo(6.75, -0.15); s.bezierCurveTo(4.6, -0.5, 2.2, -0.7, 0.9, -2.3); s.lineTo(0, -2); s.lineTo(-0.9, -2.3); s.bezierCurveTo(-2.2, -0.7, -4.6, -0.5, -6.75, -0.15); s.lineTo(-6.75, 0.35); s.bezierCurveTo(-5, 0.6, -2.4, 1.9, 0, 2.1);
+    const e = (k, h) => new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.1, bevelSegments: 2, curveSegments: 10 }).scale(k, k, 1).rotateX(H).translate(0, h, 0);
+    g.add(solid([part(e(1, 0.26), WH, [0, 0, 0]), part(e(0.72, 0.1), IK, [0, 0.36, -0.1]), part(sp(0.75, 20, 12), CO, [0, 0.36, 0.95], [0, 0, 0], [0.75, 0.5, 1.4]), part(rb(0.9, 0.08, 1.3, 0.04), GR, [0, 0.52, -0.5]), ...[-1, 1].flatMap(q => [part(cy(0.3, 0.36, 1.1, 16), IK, [q * 1.35, 0.32, -1.1], [H, 0, 0]), part(tor(0.33, 0.05, 6, 20), CO, [q * 1.35, 0.32, -1.62]), part(rb(0.1, 0.8, 0.7, 0.04), CO, [q * 6.6, 0.55, -0.1], [0, 0, -q * 0.3]), part(sp(0.12, 10, 8), DK, [q * 0.42, 0.62, 1.5])])], [...[-1, 1].flatMap(q => [part(cy(0.26, 0.26, 0.04, 16), MI, [q * 1.35, 0.32, -1.66], [H, 0, 0]), part(sp(0.05, 8, 6), '#ffffff', [q * 0.4, 0.68, 1.58])]), ...[-1, 1].map(q => part(bx(5.4, 0.07, 0.06), MI, [q * 3.6, -0.06, 0.95], [0, q * 0.25, 0]))]));
+    const r = roller(12.6, 0.3, CO, WH); r.position.set(0, -0.72, z); r.userData = { ax: 'x', v: 14 }; g.add(r); spin.push(r); g.add(solid([-1, 0, 1].map(q => part(rb(0.14, 0.7, 0.4, 0.05), GR, [q * 5.6, -0.42, z - 0.1]))));
+  }
+  if (pal) tint(g, pal); if (i > 5 && i !== 9 && i !== 10) { if (i > 6) g.scale.setScalar(w); } else g.scale.x = w; // un outil élargi garde sa hauteur, un engin grandit en entier
+  const hands = [[0.16, 0.86, 0.36, -0.14, 0.98, 0.2], [0.07, 0.9, 0.42, -0.07, 1, 0.28], [0.07, 0.98, 0.5, -0.07, 1.08, 0.3], [0.07, 1.12, 0.45, -0.07, 1.3, 0], [0.38, 1.12, 0.48, -0.38, 1.12, 0.48], [0.38, 1.12, 0.48, -0.38, 1.12, 0.48], [0.42, 1.42, 0.7, -0.42, 1.42, 0.7], 0, 0, [0.05, 1.12, 0.52, -0.05, 1.05, 0.22], [0.42, 1.05, 0.5, -0.42, 1.05, 0.5]][i];
   return { g, head, spin, hands };
 }
 // ----- l'astronaute ---------------------------------------------------------
@@ -101,7 +127,6 @@ export const spiderSeg = () => merge([part(cy(0.115, 0.115, 1, 8), DK), part(cy(
 export const spiderFoot = () => merge([part(rb(0.72, 0.11, 0.72, 0.04), WH, [0, 0.21, 0]), part(rb(0.66, 0.16, 0.66, 0.05), CO, [0, 0.08, 0]), part(cy(0.13, 0.22, 0.2, 10), IK, [0, 0.33, 0])]);
 // ----- petits objets ----------------------------------------------------------
 export const rockGeo = (seed, det = 0) => { const g = new T.IcosahedronGeometry(1, det), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = 0.82 + 0.2 * Math.sin(x * 4.1 + seed) * Math.cos(z * 3.7 + y * 2.3 + seed) + 0.1 * Math.sin(y * 9 + seed); p.setXYZ(i, x * q, y * q * 0.85, z * q); } g.computeVertexNormals(); return part(g, '#ffffff'); };
-export const gemGeo = () => merge([part(new T.OctahedronGeometry(0.3), MI, [0, 0.32, 0], [0, 0.4, 0], [0.8, 1.5, 0.8]), part(new T.OctahedronGeometry(0.2), '#8ff5dc', [0.24, 0.16, 0.08], [0, 0, -0.5], [0.7, 1.3, 0.7]), part(new T.OctahedronGeometry(0.17), '#17b993', [-0.2, 0.13, 0.1], [0, 0, 0.6], [0.7, 1.3, 0.7])]);
 export const capsuleGeo = () => merge([part(cy(0.2, 0.2, 0.42, 14), W2), part(cy(0.235, 0.235, 0.09, 14), IK, [0, -0.22, 0]), part(cy(0.235, 0.235, 0.09, 14), CO, [0, 0.22, 0]), part(cy(0.08, 0.08, 0.1, 8), WH, [0, 0.3, 0])]);
 export const goods = () => [capsuleGeo(),
   merge([part(cy(0.2, 0.2, 0.42, 14), WH), part(cy(0.235, 0.235, 0.09, 14), IK, [0, -0.22, 0]), part(cy(0.235, 0.235, 0.09, 14), MI, [0, 0.22, 0])]),

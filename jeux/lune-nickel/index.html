@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Lune Nickel</title>
-<meta name="claude:search" content="Jeu 3D jouable au doigt ou au clavier : un astronaute nettoie la poussière de la Lune, d'abord à la brosse à dents, puis au balai, à la moto et avec un rouleau géant. On vend la poussière, on achète des robots araignées et une chaîne d'usine. Jeu de nettoyage satisfaisant, simulation et progression sans fin.">
+<meta name="claude:search" content="Jeu 3D jouable au doigt ou au clavier et à la souris : un astronaute nettoie la Lune, d'abord à la brosse à dents, puis en moto, en camion ou en soucoupe. Carte sans limites, 147 objets à débloquer, butin de plus en plus lourd, robots aspirateurs à poser, tapis roulants, drones et station d'améliorations. Jeu de nettoyage satisfaisant et progression sans fin.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -87,14 +87,20 @@ h3{font-size:17px;font-weight:800;margin:14px 0 8px}
 #ban{position:absolute;left:50%;top:26%;transform:translate(-50%,-14px) scale(.9);opacity:0;transition:.28s;text-align:center;width:max-content;max-width:calc(100% - 40px);background:var(--mi);color:#04261d;border-radius:20px;padding:14px 24px}#ban.on{opacity:1;transform:translate(-50%,0)}#ban b{display:block;font-size:22px;line-height:1.15}#ban span{display:block;margin-top:5px;font-size:16px;text-wrap:balance}
 #zw{overflow:hidden}#zs{display:block;font-size:13px;color:#c3c8dc;white-space:nowrap}
 #map{pointer-events:auto;cursor:pointer}
+#tot{position:relative;overflow:hidden;padding:0 12px 4px;gap:10px;font-size:14px;justify-content:space-between;order:9;flex:0 1 calc(100% - 112px);white-space:nowrap}.top{flex-wrap:wrap}#tot b{font-weight:800}#tp2{font-size:16px;color:var(--or)}
+#tbar{position:absolute;inset:auto 0 0 0;height:7px;background:var(--or);transform-origin:0 50%;transform:scaleX(0)}#fps{top:calc(var(--t) + 122px)}
+#ctx{position:absolute;left:50%;bottom:calc(var(--b) + 122px);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:max-content;max-width:calc(100% - 170px)}#ctx button{background:var(--mi);color:#04261d;border-radius:16px;min-height:50px;padding:0 16px;font-size:16px;display:flex;align-items:center;gap:8px}#ctx button:nth-child(n+2){background:var(--or);color:#2a2106}#ctx i{font-style:normal;background:#04261d;color:#fff;border-radius:11px;min-width:24px;padding:2px 6px;font-size:14px}
+kbd{display:none;font:inherit;font-size:13px;border:2px solid currentColor;border-radius:7px;padding:0 6px;opacity:.75;margin-right:8px}.pc kbd{display:inline-block}#ctx kbd{margin:0}
+.note.far{background:#ffd34d;color:#2a2106;border-radius:14px;padding:11px 14px;margin:0 0 10px}#list>.note:first-child{margin-top:0;margin-bottom:12px}#list>.note:not(:first-child){margin-bottom:12px}
+.tot{padding:0 0 14px}.tot b{font-size:30px;color:var(--or);display:block;line-height:1.1}.tot span{font-size:15px;overflow-wrap:anywhere}.tot div{height:16px;border-radius:9px;background:var(--ink2);margin:9px 0;overflow:hidden}.tot i{display:block;height:100%;background:var(--or)}.tot small{font-size:12px;line-height:1.4;color:#a9aec6;display:block;overflow-wrap:anywhere}
 #atlas .card{max-width:900px;height:calc(100% - var(--t) - 40px)}#bigmap{flex:1;min-height:0;width:100%;touch-action:none;background:#0b0d18;cursor:grab}
 #atlas footer{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:12px 16px calc(var(--b) + 14px)}#mi{font-size:14px;color:#c3c8dc}
 #tp{background:var(--co);color:#1d0a08;border-radius:15px;min-height:50px;padding:6px 16px;flex:none;max-width:46%}#tp:disabled{background:var(--ink2);color:#a5abc4}
 .zo{display:flex;gap:7px}.zo button:not(.x){width:44px;height:44px;border-radius:14px;background:var(--ink2);font-size:24px}
 #fade{position:absolute;inset:0;background:#05060d;opacity:0;pointer-events:none;transition:opacity .4s;z-index:6}#fade.on{opacity:1}
 #err{position:absolute;inset:auto 16px 40%;background:var(--ink);border-radius:16px;padding:18px;text-align:center;display:none;z-index:9}
-@media(orientation:landscape) and (max-height:540px){.top{padding-top:calc(var(--t) + 8px)}#goal{top:calc(var(--t) + 62px);max-width:52%;font-size:16px;padding:8px 16px}#map{top:calc(var(--t) + 62px);width:104px;height:104px}#ban{top:24%}#title{padding-top:calc(var(--t) + 20px);padding-bottom:calc(var(--b) + 14px)}h1{font-size:54px}h1 br{display:none}#title p{margin-top:2px}#go{padding:12px 36px}#how{margin-top:8px}.bas{bottom:calc(var(--b) + 10px)}.acts{flex-direction:row;align-items:center}#jump{width:74px;height:74px;order:2}#shop{height:52px;font-size:17px}#tube{height:62px}.card{max-width:760px;max-height:calc(100% - 12px)}#atlas .card{height:calc(100% - 12px)}.card>header{padding:9px 14px 7px 18px}#list{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}#list>.note{grid-column:1/-1}.it{grid-template-columns:62px minmax(0,1fr) auto;gap:10px}.it img,.it .ic{width:62px;height:62px;border-radius:14px}.it button{min-width:72px}#atlas footer{padding:8px 14px calc(var(--b) + 8px)}}
-@media(min-width:900px){#goal{top:calc(var(--t) + 76px)}#map{width:130px;height:130px}.card{border-radius:26px;margin-bottom:24px}}
+@media(orientation:landscape) and (max-height:540px){.top{padding-top:calc(var(--t) + 8px)}#goal{top:calc(var(--t) + 62px);max-width:52%;font-size:16px;padding:8px 16px}#map{top:calc(var(--t) + 62px);width:104px;height:104px}#ban{top:24%}#title{padding-top:calc(var(--t) + 20px);padding-bottom:calc(var(--b) + 14px)}h1{font-size:54px}h1 br{display:none}#title p{margin-top:2px}#go{padding:12px 36px}#how{margin-top:8px}.bas{bottom:calc(var(--b) + 10px)}.acts{flex-direction:row;align-items:center}#jump{width:74px;height:74px;order:2}#shop{height:52px;font-size:17px}#tube{height:62px}.card{max-width:760px;max-height:calc(100% - 12px)}#atlas .card{height:calc(100% - 12px)}.card>header{padding:9px 14px 7px 18px}#list{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}#list>.note,#list>.tot{grid-column:1/-1}.top{flex-wrap:nowrap}#tot{order:0;flex:1 1 220px;max-width:330px}#zone{flex:1 1 180px;max-width:240px}#ctx{bottom:calc(var(--b) + 12px);max-width:calc(100% - 430px)}#ctx button{font-size:15px;min-height:46px;padding:0 13px}.it{grid-template-columns:62px minmax(0,1fr) auto;gap:10px}.it img,.it .ic{width:62px;height:62px;border-radius:14px}.it button{min-width:72px}#atlas footer{padding:8px 14px calc(var(--b) + 8px)}}
+@media(min-width:900px){.top{flex-wrap:nowrap}#tot{order:0;flex:1 1 300px;max-width:440px}#zone{flex:0 1 300px}#ctx{bottom:calc(var(--b) + 22px);max-width:calc(100% - 520px)}#ctx button{font-size:17px;min-height:54px}#goal{top:calc(var(--t) + 76px)}#map{width:130px;height:130px}.card{border-radius:26px;margin-bottom:24px}}
 @media(prefers-reduced-motion:reduce){#cash.pop svg,#bag.full #tube{animation:none}}
 </style>
 </head>
@@ -105,15 +111,17 @@ h3{font-size:17px;font-weight:800;margin:14px 0 8px}
   <div class="top">
     <button id="gear" class="chip" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="3"><path d="M3 7h8M19 7h2M3 17h2M13 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button>
     <div id="zone" class="chip"><span id="zw"><span id="zn"></span><span id="zs"></span></span><span id="zp">0 %</span><div id="zbar"></div></div>
+    <button id="tot" class="chip" aria-label="Voir les objets et l’objectif"><span>Ramassé <b id="tk"></b></span><span id="tp2"></span><div id="tbar"></div></button>
     <div id="cash" class="chip"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#c98a12"/><circle cx="16" cy="15" r="14" fill="#ffd34d"/><path d="M20.500 7.500a9 9 0 1 0 3.300 12.300A8 8 0 0 1 20.500 7.500z" fill="#c98a12"/></svg><span id="money">0</span></div>
   </div>
   <canvas id="map" width="112" height="112" role="button" tabindex="0" aria-label="Ouvrir la grande carte"></canvas>
   <div id="fps"></div>
   <div id="goal" role="status"></div>
   <div id="ban" role="status"><b id="b1" class="big"></b><span id="b2"></span></div>
+  <div id="ctx"></div>
   <div class="bas">
     <div id="bag"><div id="tube"><div id="fill"></div></div><div><span id="tn"></span><div id="kg"></div><div id="beam"></div></div></div>
-    <div class="acts"><button id="jump" aria-label="Sauter"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l7-8 7 8M12 6v14"/></svg></button><button id="shop">Boutique<span id="badge"></span></button></div>
+    <div class="acts"><button id="jump" aria-label="Sauter"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l7-8 7 8M12 6v14"/></svg></button><button id="shop"><kbd>B</kbd>Objets<span id="badge"></span></button></div>
   </div>
 </div>
 <div id="joy"><i></i></div>
@@ -122,8 +130,8 @@ h3{font-size:17px;font-weight:800;margin:14px 0 8px}
   <div><h1 class="big">Lune<br> Nickel</h1><p>38 millions de km² à nettoyer. Et une brosse à dents.</p></div>
   <div><button id="go">Au travail</button><div id="how">Pouce gauche pour avancer, pouce droit pour regarder. Tourne ton téléphone à l’horizontale pour voir plus loin</div></div>
 </div>
-<div id="store" class="pan"><div class="card"><header><span class="big">Boutique</span><button class="x" data-close aria-label="Fermer">Fermer</button></header>
-  <div class="tabs" role="tablist"><button role="tab" data-t="outils">Outils</button><button role="tab" data-t="combi">Combi</button><button role="tab" data-t="robots">Robots</button><button role="tab" data-t="usine">Usine</button></div><div id="list" class="scr"></div></div></div>
+<div id="store" class="pan"><div class="card"><header><span class="big">Objets et station</span><button class="x" data-close aria-label="Fermer">Fermer</button></header>
+  <div class="tabs" role="tablist"><button role="tab" data-t="objets">Objets</button><button role="tab" data-t="combi">Combi</button><button role="tab" data-t="robots">Robots</button><button role="tab" data-t="usine">Usine</button></div><div id="list" class="scr"></div></div></div>
 <div id="set" class="pan"><div class="card"><header><span class="big">Réglages</span><button class="x" data-close aria-label="Fermer">Fermer</button></header><div class="scr">
   <h3>Vue</h3><div id="gv" class="opts two"></div>
   <h3>Qualité graphique</h3><div id="gq" class="opts"></div>
@@ -139,7 +147,7 @@ h3{font-size:17px;font-weight:800;margin:14px 0 8px}
 <div id="err">Ce jeu a besoin de la 3D (WebGL 2). Mets à jour ton navigateur ou essaie sur un autre appareil.</div>
 <script>
 if (!location.pathname.includes('/jeux/')) document.body.classList.add('solo'); // copie du jeu hébergée seule : pas de hub où revenir
-if (matchMedia('(hover:hover) and (pointer:fine)').matches) document.getElementById('how').textContent = 'Flèches ou ZQSD pour avancer, Espace pour sauter, M pour la carte, souris pour regarder';
+if (matchMedia('(hover:hover) and (pointer:fine)').matches) document.getElementById('how').textContent = 'ZQSD ou flèches pour avancer, souris pour regarder (clique pour la capturer), Espace pour sauter, molette pour zoomer';
 </script>
 <script type="module">
 import('./js/main.js').catch(e=>{console.error(e);document.getElementById('err').style.display='block'});
