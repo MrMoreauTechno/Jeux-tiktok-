@@ -1,22 +1,26 @@
-# Pétrole Rush
+# Hub de jeux
 
-Jeu 3D satisfaisant, jouable dans un navigateur (iPhone, Android, ordinateur) : pompe, empile, vends, ramasse les billets et ouvre des zones à l’infini.
+Une page d'accueil pour choisir un jeu, sur téléphone ou ordinateur. Site statique, rien à compiler.
 
-- **Téléphone** : glisse le doigt pour bouger.
-- **Ordinateur** : flèches, ZQSD ou souris.
-- **iPhone, plein écran** : Safari > Partager > « Sur l'écran d'accueil ».
+## Jeux
+
+- [Pétrole Rush](jeux/petrole-rush/README.md)
 
 ## Mise en ligne
 
-Site statique, rien à compiler : *Settings > Pages > Deploy from a branch > `main` / `(root)`*.
+*Settings > Pages > Deploy from a branch > `main` / `(root)`*.
 
 En local : `python3 -m http.server`, puis http://localhost:8000.
 
+## Ajouter un jeu
+
+1. Crée `jeux/<dossier>/` avec le jeu (`index.html`) et ses affiches : `affiche-portrait.jpg` (1000 × 1360) et `affiche-paysage.jpg` (1600 × 996).
+2. Ajoute un bloc dans `jeux.js`.
+3. Dans le jeu, mets un lien vers `../../index.html` pour revenir au hub.
+4. Donne aux sauvegardes `localStorage` un nom propre au jeu : tous les jeux partagent le même stockage.
+
 ## Fichiers
 
-- `js/main.js` : règles, prix (`PRICE`), labo (`LAB`), graphismes (`TIERS`), caméra
-- `js/models.js` : modèles 3D construits par le code
-- `js/audio.js` : sons synthétisés
-- `lib/` : three.js r180 (licence MIT)
-- `js/zones.js` : zones infinies générées par numéro (matières, prix, bonus, ambiances)
-- `js/goo.js` : fluide au sol et vagues du lac
+- `index.html` : le hub
+- `jeux.js` : la liste des jeux
+- `icone.svg`, `icone-180.png`, `icone-512.png`, `manifest.json` : icône et ajout à l'écran d'accueil
