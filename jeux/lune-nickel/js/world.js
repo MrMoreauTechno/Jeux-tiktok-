@@ -39,7 +39,7 @@ class Roll {
 
 export class Ground {
   constructor(R, scene) {
-    this.R = R; const gl = this.gl = R.getContext(); this.chunks = new Map(); this.secs = new Map(); this.done = new Set(); this.gemGot = new Map(); this.slots = new Array(64).fill(null); this.queue = []; this.touched = new Set(); this.p = [0, 0];
+    this.R = R; const gl = this.gl = R.getContext(); this.chunks = new Map(); this.secs = new Map(); this.done = new Set(); this.gemGot = new Map(); this.lv = new Map(); this.best = 0; this.slots = new Array(64).fill(null); this.queue = []; this.touched = new Set(); this.p = [0, 0];
     const tex = (d, n, f, t, filter) => { const x = new T.DataTexture(d, n, n, f, t); x.magFilter = x.minFilter = filter; x.wrapS = x.wrapT = T.RepeatWrapping; x.unpackAlignment = 1; x.needsUpdate = true; R.initTexture(x); return x; };
     this.tex = tex(new Uint8Array(N * N).fill(255), N, T.RedFormat, T.UnsignedByteType, T.LinearFilter); this.ctex = tex(new Uint8Array(C * C).fill(255), C, T.RedFormat, T.UnsignedByteType, T.LinearFilter); this.tex.image.data = null; // la poussière vit dans les morceaux
     const h0 = tex(new Float32Array(256 * 256), 256, T.RedFormat, T.FloatType, T.NearestFilter), h1 = tex(new Float32Array(128 * 128), 128, T.RedFormat, T.FloatType, T.NearestFilter), far = tex(new Uint8Array(256 * 256 * 4), 256, T.RGBAFormat, T.UnsignedByteType, T.LinearFilter);
@@ -107,17 +107,20 @@ export class Ground {
   }
 
   // ----- secteurs ------------------------------------------------------------
-  // Contenu fixe d'un secteur : rochers, cristaux, épave. Toujours le même pour un même endroit.
+  // Contenu fixe d'un secteur : rochers, épave. Toujours le même pour un même endroit.
   things(sx, sz) {
     const k = key(sx, sz); this.cache ??= new Map(); let t = this.cache.get(k); if (t) return t; if (this.cache.size > 400) this.cache.clear();
     const r = seeded(hash(sx, sz, 77) * 1e9 | 0), X = sx * SEC, Z = sz * SEC, home = !sx && !sz, put = (m, a) => { for (let i = 0; i < 9; i++) { const x = (r() - 0.5) * (SEC - 7), z = (r() - 0.5) * (SEC - 7); if (Math.hypot(x, z) > m && !a.some(o => Math.hypot(o.x - X - x, o.z - Z - z) < 3.4)) return { x: X + x, z: Z + z, a: r() * 6 }; } return null; };
-    const rocks = [], gems = [], all = []; let wreck = null; for (let i = 0; i < 1 + r() * 3.4; i++) { const o = put(home ? 11 : 6, all); if (o) { o.r = 0.5 + r() ** 2 * 1.4; rocks.push(o); all.push(o); } }
-    for (let i = 0; i < (home ? 5 : 1 + r() * 2.6); i++) { const o = put(home ? 10.5 : 4, all); if (o && !(home && Math.hypot(o.x, o.z - 9) < 5)) { gems.push(o); all.push(o); } }
+    const rocks = [], all = []; let wreck = null; for (let i = 0; i < 1 + r() * 3.4; i++) { const o = put(home ? 11 : 6, all); if (o) { o.r = 0.5 + r() ** 2 * 1.4; rocks.push(o); all.push(o); } }
+    for (let i = 0; i < (home ? 5 : 1 + r() * 2.6); i++) { const o = put(home ? 10.5 : 4, all); if (o) all.push(o); } // écarte l'épave du centre et des rochers
     if (!home && r() < 0.09) { wreck = put(7, all); if (wreck) { wreck.kind = Math.floor(r() * 3); wreck.r = 1.3; } }
-    t = { rocks, gems, wreck, d: Math.max(Math.abs(sx), Math.abs(sz)) }; this.cache.set(k, t); return t;
+    t = { rocks, wreck, d: Math.max(Math.abs(sx), Math.abs(sz)) }; this.cache.set(k, t); return t;
   }
   got(sx, sz) { return this.gemGot.get(key(sx, sz)) || 0; }
-  take(sx, sz, bit) { this.gemGot.set(key(sx, sz), this.got(sx, sz) | 1 << bit); }
+  // Rang du butin d'un secteur : celui du joueur, figé dès qu'on touche au secteur
+  level(sx, sz) { return this.lv.get(key(sx, sz)) ?? this.best; }
+  lock(sx, sz) { const k = key(sx, sz); if (!this.lv.has(k)) this.lv.set(k, this.best); }
+  take(sx, sz, bit) { this.lock(sx, sz); this.gemGot.set(key(sx, sz), this.got(sx, sz) | 1 << bit); }
   isDone(sx, sz) { return this.done.has(key(sx, sz)); }
   sector(sx, sz) { const k = key(sx, sz); let s = this.secs.get(k); if (!s) { s = { sx, sz, left: 0, total: 0, rich: rich(Math.max(Math.abs(sx), Math.abs(sz))) }; if (!this.done.has(k)) for (let i = 0; i < 4; i++) { const cx = sx * 2 - 1 + (i & 1), cz = sz * 2 - 1 + (i >> 1), c = this.chunk(cx, cz); s.left += c.left; s.total += this.pristine(cx, cz).left; } s.total ||= 1; this.secs.set(k, s); } return s; }
   seen(sx, sz) { const s = this.secs.get(key(sx, sz)); return s ? 1 - s.left / s.total : 0; }
@@ -167,7 +170,7 @@ export class Ground {
     return tot / FULLSUM;
   }
   took(cx, cz, c, sum, x0, y0, x1, y1, got) {
-    c.left -= sum; c.enc = null; const sx = Math.floor((cx + 1) / 2), sz = Math.floor((cz + 1) / 2), s = this.sector(sx, sz); s.left = Math.max(0, s.left - (s.fresh ? sum : 0)); if (!s.fresh) { s.fresh = 1; s.left = 0; for (let i = 0; i < 4; i++) s.left += this.chunk(sx * 2 - 1 + (i & 1), sz * 2 - 1 + (i >> 1)).left; }
+    c.left -= sum; c.enc = null; const sx = Math.floor((cx + 1) / 2), sz = Math.floor((cz + 1) / 2), s = this.sector(sx, sz); s.left = Math.max(0, s.left - (s.fresh ? sum : 0)); if (!s.fresh) { this.lock(sx, sz); s.fresh = 1; s.left = 0; for (let i = 0; i < 4; i++) s.left += this.chunk(sx * 2 - 1 + (i & 1), sz * 2 - 1 + (i >> 1)).left; }
     const o = this.slots[this.slot(cx, cz)], { gl } = this; if (o && o[0] === cx && o[1] === cz) this.up(this.tex, c.d, CT, x0, y0, x1 - x0 + 1, y1 - y0 + 1, gl.RED, gl.UNSIGNED_BYTE, (cx & 7) * CT + x0, (cz & 7) * CT + y0);
     this.touched.add(key(cx, cz)); got?.(s, sum / FULLSUM);
   }
@@ -191,10 +194,10 @@ export class Ground {
   // ----- sauvegarde : secteurs finis + poussière restante (un point tous les 50 cm) des morceaux entamés
   pack() {
     const part = {}; for (const [k, c] of this.chunks) { if (!c.mod) continue; if (!c.enc) { const o = new Uint8Array(128); for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) if (c.d[(j * 4 + 2) * CT + i * 4 + 2] > 127) o[(j * 32 + i) >> 3] |= 1 << (i & 7); c.enc = btoa(String.fromCharCode(...o)); } part[k] = c.enc; }
-    return { v: 2, done: [...this.done], part, gems: [...this.gemGot] };
+    return { v: 2, done: [...this.done], part, gems: [...this.gemGot], lv: [...this.lv] };
   }
   unpack(s) {
-    this.done = new Set(s.done); this.gemGot = new Map(s.gems);
+    this.done = new Set(s.done); this.gemGot = new Map(s.gems); this.lv = new Map(s.lv || []);
     for (const k in s.part) { const t = atob(s.part[k]), [cx, cz] = unkey(+k), d = this.pristine(cx, cz).d.slice(), b = (i, j) => { i = Math.min(31, Math.max(0, i)); j = Math.min(31, Math.max(0, j)); return t.charCodeAt((j * 32 + i) >> 3) >> (i & 7) & 1; };
       for (let j = 0; j < CT; j++) for (let i = 0; i < CT; i++) { const x = (i + 0.5) / 4 - 0.5, y = (j + 0.5) / 4 - 0.5, a = Math.floor(x), c = Math.floor(y), u = x - a, v = y - c, w = 255 * ((b(a, c) * (1 - u) + b(a + 1, c) * u) * (1 - v) + (b(a, c + 1) * (1 - u) + b(a + 1, c + 1) * u) * v), o = j * CT + i; if (w < d[o]) d[o] = w; }
       const c = this.sum({ d }); c.mod = 1; c.enc = s.part[k]; this.chunks.set(+k, c); }
