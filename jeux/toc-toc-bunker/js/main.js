@@ -4,6 +4,7 @@ import * as J from './jeu.js';
 import { creeScene, court } from './scene.js';
 import { dessine, mix } from './perso.js';
 import { ICONES, image } from './icones.js';
+import { busteP, precharge } from './peintures.js';
 import * as A from './audio.js';
 
 const $ = id => document.getElementById(id), ic = n => ICONES[n];
@@ -22,10 +23,12 @@ function portrait(L, enfant) { // buste dessiné une fois par personnage
   let t = portraits.get(L); if (t) return t;
   t = document.createElement('canvas'); t.width = 420; t.height = 540; const c = t.getContext('2d'), k = L.homme ? '#6f8fb0' : L.marque, G = c.createLinearGradient(0, 0, 0, 540);
   G.addColorStop(0, mix(k, '#2b1d3a', .35)); G.addColorStop(1, mix(k, '#ffffff', .45)); c.fillStyle = G; c.fillRect(0, 0, 420, 540); c.fillStyle = '#ffffff26'; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(210, 250); c.arc(210, 250, 520, i * .698, i * .698 + .3); c.fill(); }
+  if (L.peint) { const im = busteP(L, () => { portraits.delete(L); portraitPret(L); }); if (im) { const h = 560, l = h * im.width / im.height; c.drawImage(im, 210 - l / 2, 104, l, h); } portraits.set(L, t); return t; }
   if (enfant) { c.translate(210, 1150); c.scale(1.62, 1.62); } else { c.translate(210, 1115); c.scale(1.47, 1.47); }
   dessine(c, L, { buste: true }); portraits.set(L, t); if (portraits.size > 60) portraits.delete(portraits.keys().next().value); return t;
 }
-function poseImages(racine) { racine.querySelectorAll('[data-p]').forEach(d => { const p = personne(+d.dataset.p); if (!p) return; const s = portrait(p.L, p.ne !== undefined), t = document.createElement('canvas'); t.width = s.width; t.height = d.dataset.large ? s.width * .88 : s.height; const y = d.dataset.large ? 88 : 0; t.getContext('2d').drawImage(s, 0, -y); t.style.objectFit = 'cover'; t.style.objectPosition = d.dataset.large ? '50% 60%' : '50% 20%'; d.append(t); }); }
+function portraitPret(L) { document.querySelectorAll('[data-p]').forEach(d => { if (personne(+d.dataset.p)?.L === L) { d.querySelector('canvas')?.remove(); poseImages(d.parentNode); } }); }
+function poseImages(racine) { racine.querySelectorAll('[data-p]').forEach(d => { const p = personne(+d.dataset.p); if (!p || d.querySelector('canvas')) return; const s = portrait(p.L, p.ne !== undefined), t = document.createElement('canvas'); t.width = s.width; t.height = d.dataset.large ? s.width * .88 : s.height; const y = d.dataset.large ? 88 : 0; t.getContext('2d').drawImage(s, 0, -y); t.style.objectFit = 'cover'; t.style.objectPosition = d.dataset.large ? '50% 60%' : '50% 20%'; d.append(t); }); }
 const personne = id => g.salles.map(s => s?.p).find(p => p?.id === id) || g.porte?.choix.find(p => p.id === id) || J.tousEnfants(g).find(e => e.id === id);
 const cout = (d, stock = true) => Object.entries(d).map(([p, q]) => `<span style="${stock && (g.stock[p] || 0) < q ? 'color:var(--rouge)' : ''}">${ic(p)}${court(q)}</span>`).join('');
 const bouton = (a, texte, ok = true, classe = '') => `<button class="bouton ${classe}" data-a="${a}" ${ok ? '' : 'aria-disabled="true"'}>${texte}</button>`;
@@ -226,3 +229,5 @@ addEventListener('resize', () => { scene.taille(); mesure(); });
 new ResizeObserver(() => scene.taille()).observe($('c')); new ResizeObserver(mesure).observe($('hud'));
 scene.taille(); maz(); mesure(); document.fonts?.ready.then(mesure); requestAnimationFrame(boucle);
 if (location.hash.startsWith('#test')) window.TTB = { J, scene, get g() { return g; }, set g(v) { g = v; }, maz, action, agit, raconte };
+
+precharge();

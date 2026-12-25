@@ -1,5 +1,6 @@
 // Règles du jeu, sans affichage : tout l'état tient dans un objet simple qui se sauvegarde en JSON.
 import { PRODUITS, METIERS, RARETES, ESPECES, CARACTERES, COMBOS, PLANS, domaineDe, PRENOMS, CHAPITRES, objectif } from './data.js';
+import { PERSONNAGES, peinteLibre, adopte } from './peintures.js';
 import { mix, COIFFES, FRANGE_NOMS } from './perso.js';
 
 export const JOUR = 150, NUIT = 105; // durée d'une journée en secondes, et moment où la nuit tombe
@@ -77,11 +78,12 @@ export function visiteuse(g, metierVoulu) {
   const n = habitantes(g).length, chance = 1 + cumul(g, 'chance') + .5 * plan(g, 'sonnette');
   const nb = m => g.salles.filter(s => s && s.p.metier === m).length;
   const possibles = Object.keys(METIERS).filter(m => m !== 'heros' && METIERS[m].palier <= n);
-  const metier = metierVoulu || pondere(possibles, m => 1 / (1 + 6 * nb(m) ** 2) * (g.metiers.includes(m) ? 1 : 3));
-  const rarete = n < 2 ? 0 : RARETES.indexOf(pondere(RARETES, r => r.poids * (r === RARETES[0] ? 1 : chance)));
-  const sp = pondere(Object.keys(ESPECES).filter(e => ESPECES[e].rarete <= rarete), e => ESPECES[e].poids * (g.especes.includes(e) ? 1 : 2) * (1 + ESPECES[e].rarete));
+  const metier = metierVoulu || pondere(possibles, m => 1 / (1 + 6 * nb(m) ** 2) * (g.metiers.includes(m) ? 1 : 3) * (peinteLibre(g, m) ? 4 : 1));
+  const peinte = peinteLibre(g, metier), P = PERSONNAGES[peinte];
+  const rarete = P ? ESPECES[P.sp].rarete : n < 2 ? 0 : RARETES.indexOf(pondere(RARETES, r => r.poids * (r === RARETES[0] ? 1 : chance)));
+  const sp = P ? P.sp : pondere(Object.keys(ESPECES).filter(e => ESPECES[e].rarete <= rarete), e => ESPECES[e].poids * (g.especes.includes(e) ? 1 : 2) * (1 + ESPECES[e].rarete));
   const E = ESPECES[sp], poil = un(E.poils), marques = ['#5fd0ff', '#ff9ec4', '#ffd34d', '#7ee0a0', '#c79bff', '#ff8a5c'];
-  const age = entier(...E.ages), marque = un(marques), pris = new Set(g.salles.filter(Boolean).map(s => s.p.nom));
+  const age = P && E.rarete === 0 ? entier(30, 44) : entier(...E.ages), marque = un(marques), pris = new Set(g.salles.filter(Boolean).map(s => s.p.nom));
   const suites = ['l’Ancienne', 'du Nord', 'des Dunes', 'la Rousse', 'du Matin', 'Belle-Étoile', 'des Brumes', 'du Rivage', 'la Douce', 'des Collines', 'du Grand Pont', 'la Vaillante', 'des Neiges', 'du Verger'].flatMap(x => E.noms.map(y => `${y} ${x}`)).filter(x => !pris.has(x));
   const noms = E.noms.filter(x => !pris.has(x));
   const L = {
@@ -90,6 +92,7 @@ export function visiteuse(g, metierVoulu) {
   };
   if (sp === 'humaine' && age > 50) L.poil = un(['#c9c6d0', '#9a97a4', '#e6e2ea']);
   L.peau2 = sp === 'dragonne' ? mix(L.poil, '#ffffff', .15) : mix(L.peau, L.marque, .5);
+  if (P) Object.assign(L, P.L, { peau2: P.L.peau, poil2: P.L.poil, taille: 1, largeur: 1, lunettes: false, rides: false, peint: peinte });
   const aimables = Object.keys(PRODUITS).filter(p => PRODUITS[p].repas || ['relique', 'tissu', 'herbe'].includes(p));
   return { id: ++g.id, metier, nom: noms.length ? un(noms) : un(suites.length ? suites : E.noms), age, rarete, caractere: un(Object.keys(CARACTERES)), aime: un(aimables), jours: entier(3, 90), confiance: 0, bavarde: 0, L };
 }
@@ -265,4 +268,4 @@ export function absence(g, secondes) { // production pendant que le jeu était f
 /* ---------- sauvegarde ---------- */
 export const CLE = 'toc-toc-bunker-1';
 export function sauver(g) { g.vu = Date.now(); try { localStorage.setItem(CLE, JSON.stringify(g)); return true; } catch { return false; } }
-export function charger() { try { const g = JSON.parse(localStorage.getItem(CLE)); return g?.v === VERSION && Array.isArray(g.salles) && g.salles[0] ? { ...nouvelle(), ...g, chapitre: g.chapitre ?? chapitreAtteint(g) } : null; } catch { return null; } }
+export function charger() { try { const g = JSON.parse(localStorage.getItem(CLE)); return g?.v === VERSION && Array.isArray(g.salles) && g.salles[0] ? adopte({ ...nouvelle(), ...g, chapitre: g.chapitre ?? chapitreAtteint(g) }) : null; } catch { return null; } }

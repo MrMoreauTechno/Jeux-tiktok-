@@ -33,4 +33,9 @@ Détourées puis réduites à 460 px de haut : `img/p-<metier>-<n>.webp`, puis a
     python3 outils/decoupe.py <dossier des images d'origine>
     python3 outils/objets.py img <dossier des images d'origine>
 
+    python3 outils/matieres.py <dossier des images d'origine>
+    python3 outils/mineuse.py <dossier des images d'origine>
+
+`matieres.py` tire la roche et le béton des salles peintes. `b-*.webp` sont les bustes des portraits. À chaque mise en ligne, changer le numéro `?v=` partout dans `index.html`.
+
 Les images d'origine sont dans les fichiers du projet : `toc-toc-bunker/sources`.
