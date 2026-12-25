@@ -6,6 +6,7 @@ import { Goo, Waves } from './goo.js';
 
 // ===== Réglages du jeu =====================================================
 const HALF = 7, DEPTH = 14, BW = 17, YAW = 0.47, PITCH = 0.93;
+const SHOWN = 150, PAD_MAX = 240, BILL_MAX = 380; // plafonds d'affichage : la foule en plus attend hors écran et remplace ceux qui partent
 const PER = 3, BILLS = 5;                       // articles par client, billets par client
 const RATE = [0, 3.2, 14, 30], CAPS = [15, 30, 60], SPEEDS = [5.2, 6.6, 8];
 const PRICE = { belt1: 25, dam: 35, mach: 60, count2: 60, belt2: 40, up: 50, drone: 80, mach3: 90, link: 100, open: 250 };
@@ -229,6 +230,7 @@ function buildBelt(i, quiet) {
   const b = M.makeBelt(BELTS[i]); b.g.position.z = zz(Z.k); b.on = quiet; b.q = []; root().add(b.g); Z.counters[i].belt = b; b.reveal(quiet ? 1 : 0);
   if (!quiet) { const v = new T.Vector3(); tween(1.1, t => { b.reveal(t); b.at(b.len * t, v); if (rnd() < 0.7) spark(v.x, 0.3, v.z + zz(b.k), 2, 2); }, () => { b.on = true; }); b.k = Z.k; }
 }
+const skin = d => d.k && Math.random() < (d.trait?.vip || 0.05) ? 3 : Math.random() * 3 | 0;
 const css = c => c, fogTo = new T.Color(0x5aa757);
 function newZone(k) {
   const d = zone(k), z = zz(k); syncChunks(k); ({ MX, MZ, PX, PZ, belts: BELTS } = d.L); S.gauge = Math.min(S.gauge, 0.99); goo.reset(z, d.liquid); waves.reset(); dropB.m.material.color.set(d.liquid[1]); $('gz').style.background = `linear-gradient(${css(d.liquid[2])}, ${css(d.liquid[1])} 45%, ${css(d.liquid[0])})`;
@@ -237,8 +239,8 @@ function newZone(k) {
   if (S.links) buildExport(false);
   const pad = new T.Group(), a = new T.Mesh(new T.BoxGeometry(2.7, 0.05, 2.3), new T.MeshStandardMaterial({ color: 0xf3f6f8, roughness: 0.8 })), b = new T.Mesh(new T.BoxGeometry(2.45, 0.06, 2.05), new T.MeshStandardMaterial({ color: 0x7c8794, roughness: 0.9 }));
   b.position.y = 0.01; a.receiveShadow = b.receiveShadow = true; pad.add(a, b); pad.position.set(PX, 0.03, PZ + z); root().add(pad); Z.padM = pad;
-  const cols = 12, rows = Math.ceil(d.crowd / cols);
-  for (let i = 0; i < d.crowd; i++) { const c = i % cols, r = i / cols | 0; Z.crowd.push({ x: -6.1 + c * 1.1 + (r % 2) * 0.35 + rnd(-0.14, 0.14), z: z - HALF - 1.05 - r * (12.2 / rows) + rnd(-0.12, 0.12), a: rnd(-0.5, 0.5), p: rnd(6.28), s: rnd(0.95, 1.1), born: -(r * 0.07 + c * 0.015) - 0.2, st: 0, g: k && Math.random() < (d.trait?.vip || 0.05) ? 3 : Math.random() * 3 | 0 }); }
+  const cols = 12, shown = Math.min(SHOWN, d.crowd), rows = Math.ceil(shown / cols); Z.wait = d.crowd - shown;
+  for (let i = 0; i < shown; i++) { const c = i % cols, r = i / cols | 0; Z.crowd.push({ x: -6.1 + c * 1.1 + (r % 2) * 0.35 + rnd(-0.14, 0.14), z: z - HALF - 1.05 - r * (12.2 / rows) + rnd(-0.12, 0.12), a: rnd(-0.5, 0.5), p: rnd(6.28), s: rnd(0.95, 1.1), born: -(r * 0.07 + c * 0.015) - 0.2, st: 0, g: skin(d) }); }
 }
 function stageStatic(k) { // zone déjà terminée, au rechargement
   newZone(k); buildMachine(2, true); for (const i of [0, 1]) { buildCounter(i, true); buildBelt(i, true); } finishBasin(k); norths[k].set(1);
@@ -276,7 +278,7 @@ function progress() { // fait apparaître les dalles au bon moment
   if (!Z.left && !Z.clear) {
     const st = 1 + (Z.safe || Z.sucked >= 120) + !!(f.b2d && f.m2d); S.stars += st; toast(`Zone vidée ! +${st} étoile${st > 1 ? 's' : ''}`); toastT = 3; labBtn();
     Z.clear = true; [...Z.tiles].filter(t => !['up', 'drone', 'link'].includes(t.id)).forEach(t => t.kill()); spark(0, 1, zz(n) - 6, 60, 8); A.play('build');
-    addTile('open', 0.1, -3.6, n ? 340 : PRICE.open, 'open', 'Ouvre la zone suivante', () => { S.k = n + 1; openZone(n + 1); });
+    addTile('open', 0.1, -3.6, (n ? 340 : PRICE.open) * Math.max(1, Z.d.crowd / 140), 'open', 'Ouvre la zone suivante', () => { S.k = n + 1; openZone(n + 1); });
   }
   if (Z.clear) {
     const o = Z.tiles.find(t => t.id === 'open'); // filet de sécurité : jamais bloqué par manque de billets
@@ -367,7 +369,7 @@ function move(dt) {
 function economy(dt) {
   const z = zz(Z.k), k = Z.k, bv = 3.1 * (1 + lab('belt') * 0.12) * tb(1.6);
   // machine
-  if (Z.lvl && Z.produced < Z.total && !(cine && cine.t < 2.8)) {
+  if (Z.lvl && Z.produced < Z.total && Z.pad + (Z.coming || 0) < PAD_MAX && !(cine && cine.t < 2.8)) {
     Z.acc += rate() * dt;
     while (Z.acc >= 1 && Z.produced < Z.total) { Z.acc--; Z.produced++; Z.coming = (Z.coming || 0) + 1; const i = Z.pad + Z.coming - 1; fly(k, _t.set(MX + 1, 1.2, MZ + z - 0.3), padPos(i, z, new T.Vector3()), 0.32, 1.1, () => { Z.pad++; Z.coming--; A.play('drop', 0, 0.09); }); }
   }
@@ -394,7 +396,7 @@ function economy(dt) {
       let best = null, bd = 1e9; for (const p of Z.crowd) if (!p.st && p.born > 0.4) { const d = (p.x - c.x) ** 2 + (p.z - z - CZ) ** 2; if (d < bd) { bd = d; best = p; } }
       if (best) {
         c.t = 0.17 / tb(1.6) / (Z.d.trait?.serve || 1); c.stock -= PER; best.st = 1;
-        for (let i = 0; i < PER; i++) fly(k, _t.set(c.x + 0.55, 1.3 + i * 0.3, z + CZ), new T.Vector3(best.x, 1.5 + i * 0.3, best.z), 0.38 + i * 0.05, 2.2, i < PER - 1 ? null : () => { best.st = 2; Z.left--; charge(Z.safe ? 1 / 70 : 1 / 160); pay(best, c); });
+        for (let i = 0; i < PER; i++) fly(k, _t.set(c.x + 0.55, 1.3 + i * 0.3, z + CZ), new T.Vector3(best.x, 1.5 + i * 0.3, best.z), 0.38 + i * 0.05, 2.2, i < PER - 1 ? null : () => { best.st = 2; Z.left--; charge(Z.safe ? 1 / 70 : 1 / 160); pay(best, c); if (Z.wait > 0) { Z.wait--; best.st = 0; best.born = -rnd(0.8, 1.8); best.g = skin(Z.d); } });
       }
     }
   }
@@ -412,7 +414,8 @@ function economy(dt) {
 let bump = 0; const heap = {};
 function pay(p, c) {
   puff(p.x, 0.6, p.z, 4); A.play('poof', 0, 0.05);
-  for (let i = 0; i < BILLS; i++) bills.push({ x: p.x, y: 1.1, z: p.z, vx: rnd(-2, 2) + (c.x - p.x) * 0.25, vz: rnd(-1, 1.6), vy: rnd(3.5, 7), a: rnd(6), rx: rnd(6), rv: rnd(-9, 9), t: 0, v: Math.max(1, Math.round(billV() * (p.g === 3 ? 5 : 1))) }); if (p.g === 3) { spark(p.x, 1, p.z, 14, 4); A.play('cash', 9); }
+  const nb = bills.length < BILL_MAX ? BILLS : 1; // trop de billets au sol : un seul, qui vaut les cinq
+  for (let i = 0; i < nb; i++) bills.push({ x: p.x, y: 1.1, z: p.z, vx: rnd(-2, 2) + (c.x - p.x) * 0.25, vz: rnd(-1, 1.6), vy: rnd(3.5, 7), a: rnd(6), rx: rnd(6), rv: rnd(-9, 9), t: 0, v: Math.max(1, Math.round(billV() * (p.g === 3 ? 5 : 1))) * BILLS / nb }); if (p.g === 3) { spark(p.x, 1, p.z, 14, 4); A.play('cash', 9); }
 }
 function physics(dt) {
   for (const q of bills) {
