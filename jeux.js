@@ -21,7 +21,7 @@ const JEUX = [
     decrit: 'Un astronaute pousse un grand balai dans la poussière de la Lune, entouré de robots araignées, avec la Terre dans le ciel',
     progres() {
       const partie = JSON.parse(localStorage.getItem('lune-nickel-1'));
-      return partie && partie.time > 5 ? `Zone ${partie.k + 1}` : '';
+      return !partie || partie.time < 5 ? '' : partie.done ? `${partie.done} secteur${partie.done > 1 ? 's' : ''} propre${partie.done > 1 ? 's' : ''}` : 'Partie en cours';
     },
   },
 ];
