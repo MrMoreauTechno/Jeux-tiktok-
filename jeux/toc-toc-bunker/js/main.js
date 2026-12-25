@@ -1,5 +1,5 @@
 // Interface : relie les règles (jeu.js), la vue (scene.js) et les panneaux HTML.
-import { PRODUITS, METIERS, RARETES, ESPECES, CARACTERES, CONFIDENCES, COMBOS, PLANS, DOMAINES, domaineDe, objectif } from './data.js';
+import { PRODUITS, METIERS, RARETES, ESPECES, CARACTERES, CONFIDENCES, COMBOS, PLANS, CHAPITRES, DOMAINES, domaineDe, objectif } from './data.js';
 import * as J from './jeu.js';
 import { creeScene, court } from './scene.js';
 import { dessine, mix } from './perso.js';
@@ -43,9 +43,17 @@ const FEUILLES = {
     if (!heros) {
       const attente = Math.ceil(p.bavarde - g.t), n = Math.min(J.capacite(g) / 2, 3 + conf * 2), a = g.aide === i;
       h += `<div class="duo">${bouton('parler', attente > 0 ? `Discuter <small>${attente} s</small>` : 'Discuter', attente <= 0, 'clair')}${conf < 5 ? bouton('offrir', `Offrir ${ic(p.aime)}${n}`, (g.stock[p.aime] || 0) >= n, 'clair') : bouton('parler', 'Confiance totale', false, 'clair')}${bouton('aider', a ? 'Arrêter d’aider' : 'Aider : vitesse ×2', true, 'clair')}${bouton('deplacer', 'Changer de place', g.salles.filter(Boolean).length > 1, 'clair')}</div>`;
-      h += blocFamille(i, p, conf);
+      h += blocEquipe(i, s) + blocFamille(i, p, conf);
     } else h += `<div class="duo">${bouton('deplacer', 'Changer de place', g.salles.filter(Boolean).length > 1, 'clair')}</div>`;
     return [m.salle, h + '</div>'];
+  },
+  histoire() {
+    const k = feuille.k, c = CHAPITRES[k];
+    return [c.titre, `<div class="pile"><div class="doux">Chapitre ${k + 1}</div>${c.texte.map(t => `<p style="font-size:19px">${t}</p>`).join('')}${k ? `<div class="prod"><span>${ic('etoile')}+2</span></div>` : ''}${bouton('fermer', k ? 'Continuer' : 'Commencer', true, 'large')}</div>`];
+  },
+  equipe() {
+    const i = feuille.i, l = g.salles.map((s, k) => k).filter(k => J.peutRejoindre(g, i, k)).sort((a, b) => J.apport(g, i, b) - J.apport(g, i, a));
+    return ['Qui vient aider ?', `<p class="doux">Pendant ce temps, sa propre salle tourne à moitié. Elle peut rentrer quand tu veux.</p>${l.map(k => { const p = g.salles[k].p; return `<div class="rang"><div class="portrait" data-p="${p.id}" style="flex:none;width:54px;height:66px;border-width:2px;border-radius:12px;--k:${RARETES[p.rarete].couleur}"></div><div><b>${p.nom}</b><div class="doux">${maj(METIERS[p.metier].nom)}</div></div>${bouton('rejoint:' + k, `+${Math.round(J.apport(g, i, k) * 100)} %`)}</div>`; }).join('') || '<div class="bloc">Personne n’est disponible pour l’instant. Accueille d’autres habitantes.</div>'}<div style="margin-top:12px">${bouton('retour', 'Retour', true, 'clair large')}</div>`];
   },
   radio() {
     const l = g.commandes;
@@ -61,7 +69,8 @@ const FEUILLES = {
   carnet() {
     const fam = Object.entries(DOMAINES).map(([, d]) => { const n = g.salles.reduce((t, s) => t + (s?.p.famille && d.metiers.includes(s.p.metier) ? s.p.famille.enfants.length : 0), 0); return n ? `<div class="rang"><div><b>${d.nom}</b><div class="doux">${maj(d.texte)} : +${n * 6} %</div></div></div>` : ''; }).join('');
     const possede = new Set(g.metiers.concat('heros'));
-    return ['Carnet', `<h3 class="titre" style="margin-top:0">Duos de salles ${g.combos.length}/${COMBOS.length}</h3><p class="doux">Deux salles face à face sur le même étage peuvent former un duo : +50 % pour les deux.</p><div class="album">${COMBOS.map(([a, b, nom]) => g.combos.includes(nom) ? `<div><b>${nom}</b>${METIERS[a].salle} + ${METIERS[b].salle}</div>` : `<div class="non"><b>?</b>${possede.has(a) && possede.has(b) ? METIERS[a].salle + ' + …' : 'À découvrir'}</div>`).join('')}</div>${fam ? `<h3 class="titre">Bonus de famille</h3>${fam}` : ''}<h3 class="titre">Peuples rencontrés ${g.especes.length}/${Object.keys(ESPECES).length}</h3><div class="album">${Object.entries(ESPECES).map(([k, e]) => g.especes.includes(k) ? `<div><b>${e.nom}</b><span style="color:${mix(RARETES[e.rarete].couleur, '#2b1d3a', .4)}">${RARETES[e.rarete].nom}</span></div>` : `<div class="non"><b>?</b>${RARETES[e.rarete].nom}</div>`).join('')}</div>`];
+    const ch = CHAPITRES[Math.max(0, g.chapitre - 1)], suite = CHAPITRES[g.chapitre], pop = J.population(g);
+    return ['Carnet', `<div class="bloc"><h3>Chapitre ${Math.max(1, g.chapitre)} : ${ch.titre}</h3><p class="doux">Ta petite humanité : ${pluriel(pop, 'personne')}.${suite ? ` Prochain chapitre à ${suite.n}.` : ''}</p>${suite ? `<div class="jauge"><i style="width:${pop / suite.n * 100}%"></i></div>` : ''}</div><h3 class="titre">Duos de salles ${g.combos.length}/${COMBOS.length}</h3><p class="doux">Deux salles face à face sur le même étage peuvent former un duo : +50 % pour les deux.</p><div class="album">${COMBOS.map(([a, b, nom]) => g.combos.includes(nom) ? `<div><b>${nom}</b>${METIERS[a].salle} + ${METIERS[b].salle}</div>` : `<div class="non"><b>?</b>${possede.has(a) && possede.has(b) ? METIERS[a].salle + ' + …' : 'À découvrir'}</div>`).join('')}</div>${fam ? `<h3 class="titre">Bonus de famille</h3>${fam}` : ''}<h3 class="titre">Peuples rencontrés ${g.especes.length}/${Object.keys(ESPECES).length}</h3><div class="album">${Object.entries(ESPECES).map(([k, e]) => g.especes.includes(k) ? `<div><b>${e.nom}</b><span style="color:${mix(RARETES[e.rarete].couleur, '#2b1d3a', .4)}">${RARETES[e.rarete].nom}</span></div>` : `<div class="non"><b>?</b>${RARETES[e.rarete].nom}</div>`).join('')}</div>`];
   },
   menu() {
     return ['Menu', `<div class="pile">${bouton('sons', options.sons ? 'Sons : oui' : 'Sons : non', true, 'clair large')}${bouton('musique', options.musique ? 'Musique : oui' : 'Musique : non', true, 'clair large')}<a class="bouton clair large" href="../../index.html">Retour aux jeux</a>${efface ? `<div class="bloc"><h3>Tout effacer ?</h3><p class="doux">Ton bunker et ses ${pluriel(J.habitantes(g).length, 'habitante')} disparaîtront pour de bon.</p><div class="duo" style="margin-top:9px">${bouton('garder', 'Garder', true, 'clair')}${bouton('effacer2', 'Effacer')}</div></div>` : bouton('effacer', 'Recommencer à zéro', true, 'clair large')}<p class="doux">La partie se sauvegarde toute seule sur cet appareil.</p></div>`];
@@ -71,14 +80,19 @@ const FEUILLES = {
     return ['Pendant ton absence', `<div class="pile"><p>Tes habitantes ont travaillé ${h ? h + ' h ' : ''}${m || !h ? Math.max(1, m) + ' min' : ''}</p><div class="prod" style="font-size:21px">${r.boulons ? `<span>${ic('boulon')}+${court(r.boulons)}</span>` : ''}${Object.entries(r.gagne).map(([p, q]) => `<span>${ic(p)}+${court(q)}</span>`).join('') || (r.boulons ? '' : 'Rien de plus cette fois.')}</div>${bouton('fermer', 'Merci tout le monde !', true, 'large')}</div>`];
   },
 };
+function blocEquipe(i, s) {
+  if (s.va) { const h = g.salles[J.salleDe(g, s.va)]; return `<div class="bloc"><h3>Équipe</h3><p class="doux">${s.p.nom} aide ${h.p.nom} : ${METIERS[h.p.metier].salle}. Ici, la production tourne à moitié.</p><div style="margin-top:9px">${bouton('rentre:' + feuille.i, 'La faire rentrer', true, 'clair large')}</div></div>`; }
+  const e = J.equipe(g, i), n = J.placesEquipe(g, i);
+  return `<div class="bloc"><h3>Équipe ${e.length + 1}/${n + 1}</h3><p class="doux">${e.length ? `Ensemble, elles produisent +${Math.round(J.bonusEquipe(g, i) * 100)} %.` : 'Fais venir une autre habitante pour booster cette salle.'}${n < 2 ? ' Une troisième place s’ouvre au niveau 10.' : ''}</p>${e.map(k => { const p = g.salles[k].p; return `<div class="rang"><div class="portrait" data-p="${p.id}" style="flex:none;width:54px;height:66px;border-width:2px;border-radius:12px;--k:${RARETES[p.rarete].couleur}"></div><div><b>${p.nom}</b><div class="doux">${maj(METIERS[p.metier].nom)}, +${Math.round(J.apport(g, i, k) * 100)} %</div></div>${bouton('rentre:' + k, 'Rentrer', true, 'clair')}</div>`; }).join('')}${e.length < n ? `<div style="margin-top:9px">${bouton('equipe', 'Ajouter à l’équipe', true, 'large')}</div>` : ''}</div>`;
+}
 function blocFamille(i, p, conf) {
   const F = p.famille, d = DOMAINES[domaineDe(p.metier)];
   if (!F) return `<div class="bloc"><h3>Famille</h3><p class="doux">${conf >= 4 ? `${p.nom} et toi pouvez fonder une famille. Chaque enfant donnera +6 % : ${d.texte}.` : 'À 4 cœurs de confiance, vous pourrez fonder une famille.'}</p>${conf >= 4 ? `<div style="margin-top:9px">${bouton('famille', 'Fonder une famille', true, 'large')}</div>` : ''}</div>`;
   const n = F.enfants.length, c = J.coutEnfant(g, i);
-  return `<div class="bloc"><h3>${d.nom}</h3><p class="doux">${maj(d.texte)} : +${n * 6} % grâce à ${n > 1 ? `ses ${n} enfants` : n ? 'son enfant' : 'ses futurs enfants'}.</p>${n ? `<div class="enfants">${F.enfants.map((e, k) => `<div><div class="portrait" data-p="${e.id}" style="--k:#e6c48e"></div><b>${e.nom}</b><br>${e.role === 'metier' ? 'Apprend le métier : +30 %' : e.role === 'explo' ? 'En exploration' : J.ageEnfant(g, e) + ' ans'}${e.pret && !e.role ? `<div class="pile" style="gap:7px;margin-top:6px">${bouton(`metier:${k}`, 'Métier')}${bouton(`explo:${k}`, 'Explorer')}</div>` : ''}</div>`).join('')}${'<div></div>'.repeat(3 - n)}</div>` : ''}${F.attente ? '<p style="margin-top:8px">La chambre est prête. Un enfant rejoindra la famille demain matin.</p>' : n < J.ENFANTS_MAX ? `<div style="margin-top:9px">${bouton('enfant', `Préparer une chambre <span class="prod">${ic('boulon')}${court(c)}</span>`, g.boulons >= c, 'large')}</div><p class="doux" style="margin-top:7px">Une bouche de plus à nourrir, et 3 enfants au maximum.</p>` : ''}</div>`;
+  return `<div class="bloc"><h3>${d.nom}</h3><p class="doux">${maj(d.texte)} : +${n * 6} % grâce à ${n > 1 ? `ses ${n} enfants` : n ? 'son enfant' : 'ses futurs enfants'}.</p>${n ? `<div class="enfants">${F.enfants.map((e, k) => `<div><div class="portrait" data-p="${e.id}" style="--k:#e6c48e"></div><b>${e.nom}</b><br>${e.role === 'metier' ? 'Apprend le métier : +30 %' : e.role === 'explo' ? 'Aide un autre abri' : J.ageEnfant(g, e) + ' ans'}${e.pret && !e.role ? `<div class="pile" style="gap:7px;margin-top:6px">${bouton(`metier:${k}`, 'Métier')}${bouton(`explo:${k}`, 'Partir aider')}</div>` : ''}</div>`).join('')}${'<div></div>'.repeat(3 - n)}</div>` : ''}${F.attente ? '<p style="margin-top:8px">La chambre est prête. Un enfant rejoindra la famille demain matin.</p>' : n < J.ENFANTS_MAX ? `<div style="margin-top:9px">${bouton('enfant', `Préparer une chambre <span class="prod">${ic('boulon')}${court(c)}</span>`, g.boulons >= c, 'large')}</div><p class="doux" style="margin-top:7px">Une bouche de plus à nourrir, et 3 enfants au maximum.</p>` : ''}</div>`;
 }
 function ouvrir(nom, extra = {}) { message = ''; efface = 0; feuille = { nom, ...extra }; reflet.corps = null; $('voile').classList.add('on'); $('corps').scrollTop = 0; peint(); $('feuille').style.animation = 'none'; void $('feuille').offsetWidth; $('feuille').style.animation = ''; }
-function fermer() { feuille = null; tenu = null; $('voile').classList.remove('on'); }
+function fermer() { if (feuille?.nom === 'histoire' && !feuille.k) info('Touche la bulle au-dessus de ton lit', 'eau'); feuille = null; tenu = null; $('voile').classList.remove('on'); }
 function peint() {
   if (!feuille) return; const [titre, html] = FEUILLES[feuille.nom](); if (!feuille) return;
   $('titre').textContent = titre; if (reflet.corps === html) return;
@@ -97,7 +111,7 @@ function peintPorte() {
 function fermePorte() { $('porte').classList.remove('on'); choisi = 0; }
 
 /* ---------- actions ---------- */
-let notes = 0, tNote = 0;
+let chapitre = 0, notes = 0, tNote = 0;
 function action(a, d) { // venues de la scène
   if (a === 'touche') { A.debloque(); return; }
   if (!lance) return;
@@ -115,7 +129,7 @@ function finDeplacer(j) { const i = mode; if (j !== i && g.salles[j]) { const c 
 const duo = c => { info(`Nouveau duo : ${c[2]} ! +50 % et 3 étoiles`, 'etoile'); A.joue('bienvenue'); };
 function ameliore() { const i = feuille?.i; if (feuille?.nom !== 'salle') return false; const ok = J.ameliorer(g, i); if (ok) { const n = g.salles[i].niveau; A.joue('niveau'); scene.fete(i); if ([5, 10, 20, 35, 50].includes(n)) { info(`Niveau ${n} : vitesse doublée !`, 'etoile'); A.joue('bienvenue'); } } else A.joue('non'); maz(); peint(); return ok; }
 const ACTIONS = {
-  jouer() { A.debloque(); lance = true; $('debut').classList.add('off'); document.body.classList.add('joue'); A.joue('clic'); if (retour) { ouvrir('absence', { r: retour }); retour = null; } else if (g.t < 3) info('Touche la bulle au-dessus de ton lit', 'eau'); mesure(); },
+  jouer() { A.debloque(); lance = true; $('debut').classList.add('off'); document.body.classList.add('joue'); A.joue('clic'); if (retour) { ouvrir('absence', { r: retour }); retour = null; }  mesure(); },
   fermer, annuler() { mode = -1; scene.deplacer(-1); $('mode').classList.remove('on'); },
   nav(n) { feuille?.nom === n ? fermer() : ouvrir(n); A.joue('clic'); },
   porte() { scene.vise(-60); peintPorte(); A.joue('clic'); },
@@ -132,6 +146,9 @@ const ACTIONS = {
   offrir() { const p = g.salles[feuille.i].p, r = J.offrir(g, feuille.i); if (!r) { A.joue('non'); info(`Il te faut plus de ${PRODUITS[p.aime].nom}`, p.aime); return; } confiance(p, r); if (!r.monte) message = '« Oh, merci ! C’est exactement ce que j’aime. »'; },
   aider() { J.aider(g, feuille.i); info(g.aide ? `Tu pars aider : ${METIERS[g.salles[feuille.i].p.metier].salle}` : 'Tu rentres chez toi'); },
   deplacer() { if (g.salles.filter(Boolean).length < 2) return; mode = feuille.i; scene.deplacer(mode); $('mode').classList.add('on'); fermer(); },
+  equipe() { ouvrir('equipe', { i: feuille.i }); }, retour() { ouvrir('salle', { i: feuille.i }); },
+  rejoint(k) { const i = feuille.i, p = g.salles[k].p; if (J.rejoindre(g, i, +k)) { A.joue('bienvenue'); info(`${p.nom} rejoint l’équipe : ${METIERS[g.salles[i].p.metier].salle}`, 'gens'); ouvrir('salle', { i }); sauve(); } },
+  rentre(k) { J.rentrer(g, +k); A.joue('clic'); sauve(); },
   famille() { const i = feuille.i, p = g.salles[i].p; if (J.fonder(g, i)) { message = `« Une famille, ici, tous ensemble… Oui, avec joie. »`; A.joue('bienvenue'); scene.joie(p.id); info(`${p.nom} et toi fondez une famille`, 'coeur'); sauve(); } },
   enfant() { if (J.preparerEnfant(g, feuille.i)) { A.joue('niveau'); sauve(); } else A.joue('non'); },
   metier(k) { oriente(k, 'metier'); }, explo(k) { oriente(k, 'explo'); },
@@ -143,7 +160,7 @@ const ACTIONS = {
   but() { const o = J.reclamer(g); if (o) { A.joue('sous'); info(`Bravo ! ${o.prix ? '+' + o.prix + ' boulons' : '+' + pluriel(o.etoiles, 'étoile')}`, o.prix ? 'boulon' : 'etoile'); maz(); sauve(); } else A.joue('clic'); },
   even() { const e = g.evenement; if (e?.type === 'tempete') { const i = e.cibles.find(k => g.salles[k]?.panne); if (i !== undefined) scene.viseSalle(i); } else scene.vise(-60); fermer(); },
 };
-function oriente(k, role) { const e = g.salles[feuille.i].p.famille.enfants[k]; if (J.orienter(g, feuille.i, k, role)) { portraits.delete(e.L); A.joue('bienvenue'); info(role === 'metier' ? `${e.nom} apprend le métier` : `${e.nom} part explorer et rapportera des trouvailles`, 'etoile'); sauve(); } }
+function oriente(k, role) { const e = g.salles[feuille.i].p.famille.enfants[k]; if (J.orienter(g, feuille.i, k, role)) { portraits.delete(e.L); A.joue('bienvenue'); info(role === 'metier' ? `${e.nom} apprend le métier` : `${e.nom} part aider un autre abri et enverra des colis`, 'etoile'); sauve(); } }
 function confiance(p, r) { A.joue('coeur'); scene.joie(p.id); if (r.monte) { message = CONFIDENCES[r.niveau - 2]({ ...p, nomMetier: METIERS[p.metier].nom }); info(r.niveau === 3 ? `${p.nom} dépose maintenant sa production toute seule` : `${p.nom} te fait plus confiance : +10 %`, 'coeur'); A.joue('bienvenue'); sauve(); } }
 function garde() { A.regle(options); try { localStorage.setItem('toc-toc-bunker-options', JSON.stringify(options)); } catch {} }
 function agit(cle) { const [a, d] = cle.split(':'); ACTIONS[a]?.(d); if (feuille) peint(); }
@@ -177,6 +194,7 @@ function mesure() { const h = $('hud'), n = $('nav').getBoundingClientRect(); sc
 /* ---------- ce que le jeu raconte ---------- */
 function raconte(k, d) {
   if (k === 'sonne') { A.joue('sonnette'); if (J.habitantes(g).length < 1) scene.vise(-10); }
+  else if (k === 'chapitre') chapitre = g.chapitre;
   else if (k === 'commande') { if (g.livrees < 3) info(`${d.de} appelle à la radio`, 'radio'); }
   else if (k === 'livre') { if (d.i !== undefined && Math.random() < .5) scene.fete(d.i); }
   else if (k === 'evenement') { A.joue('alarme'); if (d.type === 'tempete') { scene.secoue(1); } if (!feuille && !$('porte').classList.contains('on')) ACTIONS.even(); }
@@ -193,7 +211,8 @@ function rentre() { const s = (Date.now() - g.vu) / 1000; if (s > 90 && J.habita
 retour = rentre();
 function boucle(n) {
   requestAnimationFrame(boucle); const brut = (n - avant) / 1000; avant = n; const dt = Math.min(.1, Math.max(0, brut)); if (document.hidden) return;
-  if (lance) { reste += dt; while (reste >= .1) { reste -= .1; J.avancer(g, .1, raconte); } }
+  if (chapitre && !feuille && mode < 0 && !$('porte').classList.contains('on') && !g.evenement) { if (chapitre > 1) A.joue('bienvenue'); ouvrir('histoire', { k: chapitre - 1 }); chapitre = 0; }
+  if (lance && feuille?.nom !== 'histoire') { reste += dt; while (reste >= .1) { reste -= .1; J.avancer(g, .1, raconte); } }
   if (tenu && n > tenu.t) { repete = true; tenu.t = n + 110; if (!ameliore()) tenu = null; }
   scene.dessine(dt);
   if ((tH += dt) > .2) { tH = 0; maz(); if (feuille && !appui) peint(); if (lance) A.ambiance(J.nuit(g)); if (!g.porte && $('porte').classList.contains('on')) fermePorte(); }

@@ -1,5 +1,5 @@
 // Vue en coupe du bunker : caméra tactile, habitants, bulles à ramasser, événements.
-import { METIERS, PRODUITS, CARACTERES, ESPECES, PHRASES_ENFANT, COMBOS } from './data.js';
+import { METIERS, PRODUITS, CARACTERES, ESPECES, PHRASES_ENFANT, PHRASES_EQUIPE, COMBOS } from './data.js';
 import { vignettes, anime, mix } from './perso.js';
 import { salle, RW, RH, SOL } from './salles.js';
 import { image } from './icones.js';
@@ -45,7 +45,7 @@ export function creeScene(toile, jeu, dire) { // jeu() renvoie l'état ; dire(ac
   function synchro(g) {
     g.salles.forEach((s, i) => {
       if (!s) return;
-      acteur(s.p.id, s.p.L, s.p.metier === 'heros' ? g.aide : i, s.p.metier === 'heros' ? 'heros' : 'femme').s = s;
+      acteur(s.p.id, s.p.L, s.p.metier === 'heros' ? g.aide : s.va ? Math.max(0, J.salleDe(g, s.va)) : i, s.p.metier === 'heros' ? 'heros' : 'femme').s = s;
       s.p.famille?.enfants.forEach(e => { if (e.role !== 'explo') { const a = acteur(e.id, e.L, i, e.role ? 'grand' : 'enfant'); a.s = s; a.e = e; } });
     });
     for (const [id, a] of acteurs) if (a.vu !== t) acteurs.delete(id);
@@ -135,6 +135,8 @@ export function creeScene(toile, jeu, dire) { // jeu() renvoie l'état ; dire(ac
   function devant(g, i) { // ce qui passe devant les habitants
     const { x, y } = posSalle(i), s = g.salles[i], m = METIERS[s.p.metier];
     c.fillStyle = 'rgba(30,16,50,.82)'; c.beginPath(); c.arc(x + 20, y + 20, 15, 0, 7); c.fill(); texte(String(s.niveau), x + 20, y + 26, 17, '#ffe7a8');
+    const eq = J.equipe(g, i).length; if (eq) { c.fillStyle = 'rgba(30,16,50,.82)'; c.beginPath(); c.arc(x + 54, y + 20, 15, 0, 7); c.fill(); texte('+' + eq, x + 54, y + 26, 16, '#a8f0c0'); }
+    if (s.va) texte('Elle aide ailleurs : 50 %', x + RW / 2, y + 40, 17, '#ffe7a8');
     if (J.comboDe(g, i) && i % 2 === 0) { c.strokeStyle = '#ffd34d'; c.lineWidth = 5; c.beginPath(); c.moveTo(-PUITS - 6, y + 30); c.lineTo(PUITS + 6, y + 30); c.stroke(); const im = image('etoile'); if (im) c.drawImage(im, -17, y + 13, 34, 34); }
     if (m.sort) { c.fillStyle = 'rgba(30,16,50,.6)'; c.fillRect(x + 10, y + RH - 10, RW - 20, 6); c.fillStyle = s.manque ? '#ff7a5a' : '#7ee0a0'; c.fillRect(x + 10, y + RH - 10, (RW - 20) * Math.min(1, s.avance), 6); }
     if (s.panne) { c.fillStyle = 'rgba(40,10,20,.4)'; c.fillRect(x, y, RW, RH); c.strokeStyle = '#2b1020'; c.lineWidth = 6; c.beginPath(); c.moveTo(x + 90, y); c.lineTo(x + 130, y + 40); c.lineTo(x + 116, y + 70); c.lineTo(x + 165, y + 116); c.moveTo(x + 130, y + 40); c.lineTo(x + 176, y + 54); c.stroke(); c.fillStyle = '#e8b46a'; for (let k = 0; k < 9; k++) { const u = (t * 1.4 + k / 9) % 1; c.fillRect(x + 126 + graine(k) * 26, y + 60 + u * 118, 5, 5); } bulle(x + RW / 2, y + 74 , ['outil'], true); texte(`Touche ${s.panne} fois`, x + RW / 2, y + 138, 22, '#fff'); }
@@ -211,7 +213,7 @@ export function creeScene(toile, jeu, dire) { // jeu() renvoie l'état ; dire(ac
     for (let i = textes.length; i--;) { const q = textes[i]; q.vie -= dt; if (q.vie <= 0) { textes.splice(i, 1); continue; } const [x, y] = versEcran(q.x, q.y); c.globalAlpha = Math.min(1, q.vie * 2); texte(q.s, x, y - (1.1 - q.vie) * 42, 20, q.k); c.globalAlpha = 1; }
     for (let i = envols.length; i--;) { const q = envols[i]; q.u += dt * 1.7; if (q.u >= 1) { envols.splice(i, 1); dire('arrive', q.p); continue; } if (q.u < 0) continue; const e = q.u * q.u * (3 - 2 * q.u), im = image(q.p), r = 34 - e * 10; if (im) c.drawImage(im, lisse(q.x, q.bx, e) + Math.sin(q.u * 3.14) * q.cx - r / 2, lisse(q.y, q.by, e) - r / 2, r, r); }
   }
-  const phrase = a => { if (a.genre === 'enfant') return PHRASES_ENFANT[Math.random() * PHRASES_ENFANT.length | 0]; const p = a.s.p, T = [...METIERS[p.metier].phrases, ...ESPECES[p.L.sp].phrases, ...CARACTERES[p.caractere].phrases]; return T[Math.random() * T.length | 0]; };
+  const phrase = a => { if (a.genre === 'enfant') return PHRASES_ENFANT[Math.random() * PHRASES_ENFANT.length | 0]; const p = a.s.p; if (a.s.va && Math.random() < .7) return PHRASES_EQUIPE[Math.random() * PHRASES_EQUIPE.length | 0]; const T = [...METIERS[p.metier].phrases, ...ESPECES[p.L.sp].phrases, ...CARACTERES[p.caractere].phrases]; return T[Math.random() * T.length | 0]; };
   function dit(id, s) { c.font = '600 14px "Baloo 2",system-ui,sans-serif'; const l = ['']; for (const m of s.split(' ')) { if (c.measureText(l[l.length - 1] + ' ' + m).width > 168) l.push(m); else l[l.length - 1] += (l[l.length - 1] ? ' ' : '') + m; } parole = { id, l, vie: 2.2 + s.length * .045 }; }
   function paroles(l, x, y) { c.font = '600 14px "Baloo 2",system-ui,sans-serif'; c.textAlign = 'center'; const w = Math.max(...l.map(s => c.measureText(s).width)) + 22, h = l.length * 17 + 13, bx = Math.max(6, Math.min(W - w - 6, x - w / 2)), by = Math.max(haut + 4, y - h); c.fillStyle = '#fffaf0'; c.strokeStyle = '#2b1d3a'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx + 12, by); c.arcTo(bx + w, by, bx + w, by + h, 12); c.arcTo(bx + w, by + h, bx, by + h, 12); c.lineTo(Math.min(bx + w - 14, x + 7), by + h); c.lineTo(x, by + h + 9); c.lineTo(Math.max(bx + 14, x - 7), by + h); c.arcTo(bx, by + h, bx, by, 12); c.arcTo(bx, by, bx + w, by, 12); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#2b1d3a'; l.forEach((s, i) => c.fillText(s, bx + w / 2, by + 20 + i * 17)); }
 
@@ -254,4 +256,4 @@ export function creeScene(toile, jeu, dire) { // jeu() renvoie l'état ; dire(ac
   prepare();
   return { creuse: i => chantiers.set(i, t), dessine, taille, vise, viseSalle, arriver, envole, dit, secoue: k => { secousse = Math.max(secousse, k); }, joie: id => { const a = acteurs.get(id); if (a) { a.joie = 1.6; eclats(a.x, a.y - 130, '#ff7a9a', 8); } }, fete: i => { const p = posSalle(i); for (const k of ['#ffd34d', '#ff8fae', '#8fe0ff', '#a8f08a']) eclats(p.x + RW / 2, p.y + 80, k, 9); }, marges: (h, b) => { haut = h; bas = b; borne(); }, deplacer: i => { deplace = i; }, qualite: q => { dprMax = q; taille(); }, vider: () => acteurs.clear(), cam, versEcran, posSalle, posBulle };
 }
-export function court(n) { n = Math.floor(n + 1e-6); if (n < 10000) return String(n).replace(/(\d)(\d{3})$/, '$1 $2'); const u = ['', 'k', 'M', 'Md', 'T', 'P', 'E']; let i = 0; while (n >= 1000 && i < 6) { n /= 1000; i++; } return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : n.toFixed(0)).replace('.', ',') + u[i]; }
+export function court(n) { n = Math.floor(n + 1e-6); if (n < 10000) return String(n).replace(/(\d)(\d{3})$/, '$1 $2'); const u = ['', 'k', 'M', 'Md', 'T', 'P', 'E']; let i = 0; while (n >= 999.5 && i < 6) { n /= 1000; i++; } return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : n.toFixed(0)).replace('.', ',') + u[i]; }

@@ -1,5 +1,5 @@
 // Règles du jeu, sans affichage : tout l'état tient dans un objet simple qui se sauvegarde en JSON.
-import { PRODUITS, METIERS, RARETES, ESPECES, CARACTERES, COMBOS, PLANS, DOMAINES, domaineDe, PRENOMS, objectif } from './data.js';
+import { PRODUITS, METIERS, RARETES, ESPECES, CARACTERES, COMBOS, PLANS, DOMAINES, domaineDe, PRENOMS, CHAPITRES, objectif } from './data.js';
 import { mix, COIFFES, FRANGE_NOMS } from './perso.js';
 
 export const JOUR = 150, NUIT = 105; // durée d'une journée en secondes, et moment où la nuit tombe
@@ -13,7 +13,7 @@ export function nouvelle() {
     v: VERSION, t: 0, jour: 1, heure: 20, boulons: 25, etoiles: 0, stock: { eau: 10, ble: 0 }, id: 1, cid: 0,
     salles: [salle(heros)], // une case creusée sans habitante vaut null
     plans: {}, combos: [], especes: [], metiers: [], produit: {}, commandes: [], aide: 0, faim: 0, mange: 0, bu: 0,
-    porte: null, sonne: 6, evenement: null, prochain: 0, obj: 0, paroles: 0, livrees: 0, vu: Date.now(),
+    porte: null, sonne: 6, evenement: null, prochain: 0, obj: 0, chapitre: 0, paroles: 0, livrees: 0, vu: Date.now(),
   };
 }
 const salle = p => ({ p, niveau: 1, avance: 0, tampon: 0, panne: 0 });
@@ -30,12 +30,24 @@ export function comboDe(g, i) {
   return a && b ? COMBOS.find(([x, y]) => (x === a.p.metier && y === b.p.metier) || (y === a.p.metier && x === b.p.metier)) : undefined;
 }
 const cumul = (g, cle) => g.salles.reduce((s, x, i) => s + (x && METIERS[x.p.metier][cle] ? METIERS[x.p.metier][cle] * force(g, i) : 0), 0);
+/* ---------- équipes ----------
+   Une habitante peut prêter main-forte dans une autre salle (s.va = id de celle qui y travaille).
+   Sa propre salle tourne alors à moitié. Rien n'est déplacé : elle peut rentrer quand on veut. */
+export const equipe = (g, i) => { const id = g.salles[i]?.p.id; return g.salles.flatMap((s, k) => s?.va === id ? [k] : []); };
+export const placesEquipe = (g, i) => g.salles[i].p.metier === 'heros' ? 0 : g.salles[i].niveau >= 10 ? 2 : 1;
+export const apport = (g, i, k) => (domaineDe(g.salles[i].p.metier) === domaineDe(g.salles[k].p.metier) ? .6 : .4) + (niveauConfiance(g.salles[k].p) >= 3 ? .1 : 0);
+export const bonusEquipe = (g, i) => { const e = equipe(g, i); return e.reduce((n, k) => n + apport(g, i, k), 0) + (e.length >= 2 ? .2 : 0); };
+export const peutRejoindre = (g, i, k) => i !== k && !!g.salles[k] && !!g.salles[i] && g.salles[k].p.metier !== 'heros' && !g.salles[k].va && !g.salles[i].va && !equipe(g, k).length && equipe(g, i).length < placesEquipe(g, i);
+export function rejoindre(g, i, k) { if (!peutRejoindre(g, i, k)) return false; g.salles[k].va = g.salles[i].p.id; if (g.aide === k) g.aide = 0; return true; }
+export function rentrer(g, k) { if (g.salles[k]) delete g.salles[k].va; }
+export const salleDe = (g, id) => g.salles.findIndex(s => s?.p.id === id);
+
 const enfantsDuDomaine = (g, d) => g.salles.reduce((n, s) => n + (s?.p.famille && DOMAINES[d].metiers.includes(s.p.metier) ? s.p.famille.enfants.length : 0), 0);
 export const tousEnfants = g => g.salles.flatMap(s => s?.p.famille ? s.p.famille.enfants : []);
 export function force(g, i) { // puissance d'une salle, hors vitesse
   const s = g.salles[i];
   const d = domaineDe(s.p.metier), aides = s.p.famille ? s.p.famille.enfants.filter(e => e.role === 'metier').length : 0;
-  return (1 + (s.niveau - 1) * .5) * (1 + .06 * (d ? enfantsDuDomaine(g, d) : 0)) * (1 + .3 * aides) * RARETES[s.p.rarete].bonus * (1 + (niveauConfiance(s.p) - 1) * .1) * (comboDe(g, i) ? 1.5 : 1);
+  return (s.va ? .5 : 1) * (1 + bonusEquipe(g, i)) * (1 + (s.niveau - 1) * .5) * (1 + .06 * (d ? enfantsDuDomaine(g, d) : 0)) * (1 + .3 * aides) * RARETES[s.p.rarete].bonus * (1 + (niveauConfiance(s.p) - 1) * .1) * (comboDe(g, i) ? 1.5 : 1);
 }
 export const vitesse = (g, i) => 2 ** [5, 10, 20, 35, 50].filter(n => g.salles[i].niveau >= n).length * (g.aide === i && i ? 2 : 1) * (1 + Math.min(1, cumul(g, 'moral') + .01 * tousEnfants(g).filter(e => !e.role).length)) * (g.faim ? .5 : 1);
 export const defense = g => Math.round(10 + 15 * plan(g, 'porte') + cumul(g, 'defense'));
@@ -126,6 +138,7 @@ export const coutEnfant = (g, i) => Math.round((150 + coutCreuser(g) * .05) * (1
 export function preparerEnfant(g, i) { const f = g.salles[i].p.famille; if (!f || f.attente || f.enfants.length >= ENFANTS_MAX || g.boulons < coutEnfant(g, i)) return false; g.boulons -= coutEnfant(g, i); f.attente = true; return true; }
 export function orienter(g, i, k, role) { const e = g.salles[i].p.famille.enfants[k]; if (e.role || ageEnfant(g, e) < MAJEUR) return false; e.role = role; e.L = { ...e.L, tenue: role === 'metier' ? 'apprenti' : 'explorateur', jeune: e.L.homme }; return true; }
 function matin(g, dit) {
+  g.salles.forEach((s, i) => { const e = s ? equipe(g, i) : []; if (e.length) for (const k of [i, ...e]) g.salles[k].p.confiance++; }); // travailler ensemble rapproche
   g.salles.forEach((s, i) => {
     const f = s?.p.famille; if (!f) return;
     if (f.attente) {
@@ -203,12 +216,15 @@ function nourrir(g, dt) {
   g.mange = Math.min(g.mange, 3); g.bu = Math.min(g.bu, 3);
   g.faim = habitantes(g).length > 0 && (g.mange >= 2 || g.bu >= 2) ? 1 : g.mange < 1 && g.bu < 1 ? 0 : g.faim;
 }
+export const population = g => habitantes(g).length + 1 + tousEnfants(g).length;
+export const chapitreAtteint = g => CHAPITRES.filter(c => population(g) >= c.n).length;
 export const repas = g => Object.keys(PRODUITS).reduce((s, p) => s + (PRODUITS[p].repas || 0) * (g.stock[p] || 0), 0);
 
 export function avancer(g, dt, dit = () => {}) {
   g.t += dt; g.heure += dt;
   if (g.heure >= JOUR) { g.heure -= JOUR; g.jour++; dit('jour'); matin(g, dit); }
   produire(g, dt, false, dit); nourrir(g, dt);
+  if (chapitreAtteint(g) > g.chapitre) { g.chapitre++; if (g.chapitre > 1) g.etoiles += 2; dit('chapitre'); }
   g.radio = (g.radio ?? 20) - dt; if (g.radio <= 0 && g.commandes.length < 3) { const c = commande(g); g.radio = 30; if (c) { g.commandes.push(c); dit('commande', c); } }
   if (!g.porte) { // la première place libre fait venir quelqu'un vite ; sinon, une visite par nuit
     if (libre(g) >= 0 || !habitantes(g).length) { g.sonne -= dt; if (g.sonne <= 0) { sonner(g); g.sonne = 25; dit('sonne'); } }
@@ -229,4 +245,4 @@ export function absence(g, secondes) { // production pendant que le jeu était f
 /* ---------- sauvegarde ---------- */
 export const CLE = 'toc-toc-bunker-1';
 export function sauver(g) { g.vu = Date.now(); try { localStorage.setItem(CLE, JSON.stringify(g)); return true; } catch { return false; } }
-export function charger() { try { const g = JSON.parse(localStorage.getItem(CLE)); return g?.v === VERSION && Array.isArray(g.salles) && g.salles[0] ? { ...nouvelle(), ...g } : null; } catch { return null; } }
+export function charger() { try { const g = JSON.parse(localStorage.getItem(CLE)); return g?.v === VERSION && Array.isArray(g.salles) && g.salles[0] ? { ...nouvelle(), ...g, chapitre: g.chapitre ?? chapitreAtteint(g) } : null; } catch { return null; } }
