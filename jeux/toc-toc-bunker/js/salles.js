@@ -48,11 +48,18 @@ const DECORS = {
 };
 
 const cache = new Map();
-export function salle(metier, niveau, echelle) { // image de la salle, gardée tant qu'elle sert
-  const rang = [5, 10, 20].filter(n => niveau >= n).length, cle = metier + rang + '@' + echelle;
+export function salle(metier, niveau, echelle, peinture) { // image de la salle, gardée tant qu'elle sert
+  const rang = [5, 10, 20].filter(n => niveau >= n).length, cle = metier + rang + '@' + echelle + (peinture ? 'p' : '');
   let t = cache.get(cle); if (t) { cache.delete(cle); cache.set(cle, t); return t; }
   t = document.createElement('canvas'); t.width = RW * echelle; t.height = RH * echelle;
   c = t.getContext('2d'); c.scale(echelle, echelle); c.lineJoin = c.lineCap = 'round';
+  if (peinture) c.drawImage(peinture, 0, 0, RW, RH);
+  else fond(metier);
+  rangs(rang);
+  cache.set(cle, t); if (cache.size > 30) { const k = cache.keys().next().value; cache.get(k).width = 0; cache.delete(k); }
+  return t;
+}
+function fond(metier) {
   const [mur, sol, meubles] = DECORS[metier];
   c.fillStyle = mix(mur, N, .5); c.fillRect(0, 0, RW, RH); // côtés et plafond
   P(`M0 0H${RW}L${RW - 10} 12H10Z`, mix(mur, N, .66), 0);
@@ -62,12 +69,12 @@ export function salle(metier, niveau, echelle) { // image de la salle, gardée t
   c.strokeStyle = 'rgba(30,12,50,.2)'; for (let i = -4; i <= 4; i++) { c.beginPath(); c.moveTo(RW / 2 + i * 37, S); c.lineTo(RW / 2 + i * 44, RH); c.stroke(); }
   R(10, S - 5, RW - 20, 6, mix(mur, N, .4), 0, 0);
   meubles();
+  g = c.createRadialGradient(RW / 2, 90, 60, RW / 2, 100, 210); g.addColorStop(0, 'rgba(20,6,40,0)'); g.addColorStop(1, 'rgba(20,6,40,.42)'); c.fillStyle = g; c.fillRect(0, 0, RW, RH);
+}
+function rangs(rang) {
   if (rang) { // guirlande, puis dorures
     for (let x = 14; x < RW - 14; x += 60) { L(`M${x} 14q30 18 60 0`, '#3a2a4a', 1.6); for (let i = 1; i < 5; i++) { const u = i / 5, px = x + 60 * u, py = 14 + 36 * u * (1 - u), k = ['#ffd76a', '#ff8fae', '#8fe0ff', '#a8f08a'][i - 1]; O(px, py + 3, 2.8, 3.6, k, 0); halo(px, py + 3, 9, k, .7); } }
     if (rang > 1) { c.strokeStyle = '#f2c14e'; c.lineWidth = 4; c.beginPath(); c.moveTo(12, S); c.lineTo(12, 14); c.lineTo(RW - 12, 14); c.lineTo(RW - 12, S); c.stroke(); }
     if (rang > 2) for (const x of [22, RW - 22]) { R(x - 5, 60, 10, 20, '#f2c14e', 3); O(x, 56, 5, 7, '#fff6cf', 0); halo(x, 56, 44, '#ffd76a', .7); }
   }
-  g = c.createRadialGradient(RW / 2, 90, 60, RW / 2, 100, 210); g.addColorStop(0, 'rgba(20,6,40,0)'); g.addColorStop(1, 'rgba(20,6,40,.42)'); c.fillStyle = g; c.fillRect(0, 0, RW, RH);
-  cache.set(cle, t); if (cache.size > 30) { const k = cache.keys().next().value; cache.get(k).width = 0; cache.delete(k); }
-  return t;
 }

@@ -3,6 +3,7 @@ import { METIERS, PRODUITS, CARACTERES, ESPECES, PHRASES_ENFANT, COMBOS } from '
 import { vignettes, anime, mix } from './perso.js';
 import { salle, RW, RH, SOL } from './salles.js';
 import { image } from './icones.js';
+import { salleP, persoP } from './peintures.js';
 import * as J from './jeu.js';
 
 const EH = 232, HAUT = 44, PUITS = 46, ECH = .25;
@@ -66,6 +67,11 @@ export function creeScene(toile, jeu, dire) { // jeu() renvoie l'état ; dire(ac
     const enfant = a.genre === 'enfant', g = jeu(); let k = ECH * (a.L.taille || 1);
     if (enfant) k *= .46 + .5 * Math.max(0, Math.min(1, (J.ageEnfant(g, a.e) - 4) / 14)) * .8;
     c.fillStyle = 'rgba(20,6,40,.3)'; c.beginPath(); c.ellipse(a.x, a.y + 1, 80 * k, 14 * k, 0, 0, 7); c.fill();
+    const im = persoP(a.L);
+    if (im) { // personnage peint : respiration, pas et balancement
+      const h = 640 * k, l = h * im.width / im.height, pas = a.marche ? Math.sin(a.t * 9) : 0, r = 1 + Math.sin(a.t * 2.1) * .006;
+      c.save(); c.translate(a.x, a.y - (a.marche ? Math.abs(Math.cos(a.t * 9)) * 2.6 : 0)); c.rotate(pas * .035 + (a.joie > 0 ? Math.sin(a.t * 12) * .05 : !a.marche && a.travail ? Math.sin(a.t * 3) * .014 : 0)); c.scale(a.sens < 0 ? -1 : 1, r); c.drawImage(im, -l / 2, -h, l, h); c.restore(); return;
+    }
     c.save(); c.translate(a.x, a.y); c.scale(k, k);
     anime(c, a.L, a.v, { t: a.t, marche: a.marche, travail: !a.marche && a.travail && !a.joie && a.s && !a.s.panne ? a.travail : 0, sens: a.sens, enfant, salut: a.salut || a.joie > 0, etat: a.joie > 0 || a.salut ? 'joie' : a.cligne < 0 ? 'ferme' : 'ouvert', ...extra });
     c.restore();
@@ -123,7 +129,7 @@ export function creeScene(toile, jeu, dire) { // jeu() renvoie l'état ; dire(ac
   function dessineSalle(g, i, n) {
     const { x, y } = posSalle(i), s = g.salles[i]; mur(x, y);
     if (!s) { c.fillStyle = '#2c2340'; c.fillRect(x, y, RW, RH); c.strokeStyle = '#5a4f78'; c.lineWidth = 3; c.setLineDash([12, 9]); c.strokeRect(x + 14, y + 14, RW - 28, RH - 28); c.setLineDash([]); texte('Place libre', x + RW / 2, y + 88, 24, '#e6dcff'); texte('Quelqu’un va sonner…', x + RW / 2, y + 116, 17, '#a99bcc'); return; }
-    c.drawImage(salle(s.p.metier, s.niveau, 2), x, y, RW, RH);
+    c.drawImage(salle(s.p.metier, s.niveau, 2, salleP(s.p.metier)), x, y, RW, RH);
     if (n) { c.fillStyle = `rgba(20,10,60,${.2 * n})`; c.fillRect(x, y, RW, RH); }
   }
   function devant(g, i) { // ce qui passe devant les habitants
@@ -134,6 +140,16 @@ export function creeScene(toile, jeu, dire) { // jeu() renvoie l'état ; dire(ac
     if (s.panne) { c.fillStyle = 'rgba(40,10,20,.4)'; c.fillRect(x, y, RW, RH); c.strokeStyle = '#2b1020'; c.lineWidth = 6; c.beginPath(); c.moveTo(x + 90, y); c.lineTo(x + 130, y + 40); c.lineTo(x + 116, y + 70); c.lineTo(x + 165, y + 116); c.moveTo(x + 130, y + 40); c.lineTo(x + 176, y + 54); c.stroke(); c.fillStyle = '#e8b46a'; for (let k = 0; k < 9; k++) { const u = (t * 1.4 + k / 9) % 1; c.fillRect(x + 126 + graine(k) * 26, y + 60 + u * 118, 5, 5); } bulle(x + RW / 2, y + 74 , ['outil'], true); texte(`Touche ${s.panne} fois`, x + RW / 2, y + 138, 22, '#fff'); }
     else if (s.manque && !s.tampon) { c.globalAlpha = .9; const [bx, by] = posBulle(i); c.fillStyle = '#ff7a5a'; c.strokeStyle = '#2b1d3a'; c.lineWidth = 3; c.beginPath(); c.arc(bx, by, 19, 0, 7); c.fill(); c.stroke(); const im = image(s.manque); if (im) c.drawImage(im, bx - 12, by - 12, 24, 24); c.globalAlpha = 1; texte('manque', bx, by + 36, 15, '#fff'); }
     if (deplace >= 0) { c.strokeStyle = i === deplace ? '#fff' : '#ffd34d'; c.lineWidth = 7; c.globalAlpha = .6 + Math.sin(t * 5) * .4; c.strokeRect(x + 3, y + 3, RW - 6, RH - 6); c.globalAlpha = 1; const a = g.salles[deplace], v = g.salles[J.voisine(i)]; if (i !== deplace && a && v && v !== a && COMBOS.some(([p, q, nom]) => g.combos.includes(nom) && ((p === a.p.metier && q === v.p.metier) || (q === a.p.metier && p === v.p.metier)))) texte('Duo !', x + RW / 2, y + 60, 34, '#ffd34d'); }
+  }
+  const chantiers = new Map(); // salles en train d'être creusées : la roche tombe bloc par bloc
+  function roche(i) {
+    const d = chantiers.get(i); if (d === undefined) return; const u = (t - d) / 1.7; if (u >= 1) { chantiers.delete(i); return; }
+    const { x, y } = posSalle(i), T = terre[Math.min(4, Math.floor((y + 100) / 928))], n = 10, m = 6, l = RW / n, h = RH / m;
+    for (let a = 0; a < n; a++) for (let b = 0; b < m; b++) {
+      const part = (i % 2 ? a : n - 1 - a) / n * .62 + graine(a * 13 + b * 7 + i) * .3; // on creuse depuis le puits
+      if (u < part) c.drawImage(T, a * l, b * h + 40, l, h, x + a * l, y + b * h, l + .6, h + .6);
+      else if (u - part < .05 && grains.length < 140) { eclats(x + (a + .5) * l, y + (b + .5) * h, a % 2 ? '#8a6a5a' : '#5a4152', 2); secousse = Math.max(secousse, .16); }
+    }
   }
   function texte(s, x, y, px, k, gras = 700, al = 'center') { c.font = `${gras} ${px}px "Baloo 2",system-ui,sans-serif`; c.textAlign = al; c.lineWidth = px * .22; c.strokeStyle = 'rgba(30,14,48,.85)'; c.lineJoin = 'round'; c.strokeText(s, x, y); c.fillStyle = k; c.fillText(s, x, y); }
 
@@ -185,6 +201,7 @@ export function creeScene(toile, jeu, dire) { // jeu() renvoie l'état ; dire(ac
       if (ef && !s.panne && Math.random() < dt * 2.5 && grains.length < 120) grains.push({ x: p.x + ef[1] + alea(-14, 14), y: p.y + ef[2], vx: alea(-8, 8), vy: alea(-34, -14), vie: 1.5, k: ef[0], r: alea(2, 4.5), doux: 1 });
       if (m.sort && s.tampon >= 1 && !s.panne) { const [bx, by] = posBulle(i); bulle(bx, by, Object.keys(m.sort), s.tampon >= J.TAMPON * J.force(g, i) * .98); }
     }
+    for (const i of chantiers.keys()) roche(i);
     if (y0 < 60) evenements(g, dt); else if (drones.length) drones.length = 0;
     for (let i = grains.length; i--;) { const q = grains[i]; q.vie -= dt; if (q.vie <= 0) { grains.splice(i, 1); continue; } if (!q.doux) q.vy += 420 * dt; q.x += q.vx * dt; q.y += q.vy * dt; c.globalAlpha = Math.min(1, q.vie * 2) * (q.doux ? .7 : 1); c.fillStyle = q.k; c.beginPath(); c.arc(q.x, q.y, q.r, 0, 7); c.fill(); } c.globalAlpha = 1;
     // paroles
@@ -235,6 +252,6 @@ export function creeScene(toile, jeu, dire) { // jeu() renvoie l'état ; dire(ac
   }
 
   prepare();
-  return { dessine, taille, vise, viseSalle, arriver, envole, dit, secoue: k => { secousse = Math.max(secousse, k); }, joie: id => { const a = acteurs.get(id); if (a) { a.joie = 1.6; eclats(a.x, a.y - 130, '#ff7a9a', 8); } }, fete: i => { const p = posSalle(i); for (const k of ['#ffd34d', '#ff8fae', '#8fe0ff', '#a8f08a']) eclats(p.x + RW / 2, p.y + 80, k, 9); }, marges: (h, b) => { haut = h; bas = b; borne(); }, deplacer: i => { deplace = i; }, qualite: q => { dprMax = q; taille(); }, vider: () => acteurs.clear(), cam, versEcran, posSalle, posBulle };
+  return { creuse: i => chantiers.set(i, t), dessine, taille, vise, viseSalle, arriver, envole, dit, secoue: k => { secousse = Math.max(secousse, k); }, joie: id => { const a = acteurs.get(id); if (a) { a.joie = 1.6; eclats(a.x, a.y - 130, '#ff7a9a', 8); } }, fete: i => { const p = posSalle(i); for (const k of ['#ffd34d', '#ff8fae', '#8fe0ff', '#a8f08a']) eclats(p.x + RW / 2, p.y + 80, k, 9); }, marges: (h, b) => { haut = h; bas = b; borne(); }, deplacer: i => { deplace = i; }, qualite: q => { dprMax = q; taille(); }, vider: () => acteurs.clear(), cam, versEcran, posSalle, posBulle };
 }
 export function court(n) { n = Math.floor(n + 1e-6); if (n < 10000) return String(n).replace(/(\d)(\d{3})$/, '$1 $2'); const u = ['', 'k', 'M', 'Md', 'T', 'P', 'E']; let i = 0; while (n >= 1000 && i < 6) { n /= 1000; i++; } return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : n.toFixed(0)).replace('.', ',') + u[i]; }

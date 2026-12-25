@@ -105,7 +105,7 @@ function action(a, d) { // venues de la scène
   else if (a === 'arrive') { const p = $('pr'); p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop'); }
   else if (a === 'salle') { if (mode >= 0) return finDeplacer(d); A.joue('clic'); scene.viseSalle(d, .26); ouvrir('salle', { i: d }); }
   else if (a === 'porte') { A.joue('clic'); peintPorte(); }
-  else if (a === 'creuser') { if (J.creuser(g)) { A.joue('creuse'); scene.secoue(.7); scene.fete(d); info('Salle creusée ! Quelqu’un va sonner.'); sauve(); } else { A.joue('non'); info(`Il manque ${court(J.coutCreuser(g) - g.boulons)} boulons`, 'boulon'); } maz(); }
+  else if (a === 'creuser') { if (J.creuser(g)) { A.joue('creuse'); scene.creuse(d); info('Salle creusée ! Quelqu’un va sonner.'); sauve(); } else { A.joue('non'); info(`Il manque ${court(J.coutCreuser(g) - g.boulons)} boulons`, 'boulon'); } maz(); }
   else if (a === 'libre') info('Place libre : quelqu’un va bientôt sonner');
   else if (a === 'repare') { A.joue(d ? 'niveau' : 'pioche'); }
   else if (a === 'boum') A.joue('boum'); else if (a === 'pioche') A.joue('pioche');
@@ -122,7 +122,7 @@ const ACTIONS = {
   choix(k) { choisi = +k; peintPorte(); A.joue('clic'); },
   accueillir() {
     const r = J.accueillir(g, choisi); if (!r) return; fermePorte(); A.joue('bienvenue');
-    scene.dessine(0); scene.arriver(r.p.id); scene.viseSalle(r.i); scene.fete(r.i); info(`${r.p.nom} s’installe : ${METIERS[r.p.metier].salle}`, 'gens');
+    scene.dessine(0); if (r.neuve) { scene.creuse(r.i); A.joue('creuse'); } else scene.fete(r.i); scene.arriver(r.p.id); scene.viseSalle(r.i); info(`${r.p.nom} s’installe : ${METIERS[r.p.metier].salle}`, 'gens');
     if (r.neuf && g.especes.length > 1) info(`Nouveau peuple : ${ESPECES[r.p.L.sp].nom}`, 'etoile'); if (r.combo) setTimeout(duo, 900, r.combo); maz(); sauve();
   },
   refuser() { J.refuser(g); fermePorte(); info('Elle repassera peut-être un jour.'); },
@@ -205,4 +205,4 @@ addEventListener('pagehide', () => { if (lance) sauve(); });
 addEventListener('resize', () => { scene.taille(); mesure(); });
 new ResizeObserver(() => scene.taille()).observe($('c')); new ResizeObserver(mesure).observe($('hud'));
 scene.taille(); maz(); mesure(); document.fonts?.ready.then(mesure); requestAnimationFrame(boucle);
-if (location.hash === '#test') window.TTB = { J, scene, get g() { return g; }, set g(v) { g = v; }, maz, action, agit, raconte };
+if (location.hash.startsWith('#test')) window.TTB = { J, scene, get g() { return g; }, set g(v) { g = v; }, maz, action, agit, raconte };

@@ -80,12 +80,12 @@ function sonner(g) {
 }
 export function accueillir(g, k = 0) {
   const v = g.porte?.type === 'arrivee' && g.porte.choix[k]; if (!v) return null;
-  let i = libre(g); if (i < 0 && !habitantes(g).length) i = g.salles.push(null) - 1; if (i < 0) return null;
+  let i = libre(g); const neuve = i < 0; if (i < 0 && !habitantes(g).length) i = g.salles.push(null) - 1; if (i < 0) return null;
   g.salles[i] = salle(v); g.porte = null;
   const neuf = !g.especes.includes(v.L.sp); if (neuf) g.especes.push(v.L.sp);
   const neufM = !g.metiers.includes(v.metier); if (neufM) g.metiers.push(v.metier);
   g.etoiles += (neuf ? 1 : 0) + (neufM ? 1 : 0) + v.rarete;
-  return { i, p: v, neuf, neufM, combo: decouvre(g) };
+  return { i, neuve, p: v, neuf, neufM, combo: decouvre(g) };
 }
 export function echanger(g) { const e = g.porte; if (e?.type !== 'echange' || !paie(g, e.demande)) return false; g.boulons += e.offre.boulons || 0; g.etoiles += e.offre.etoiles || 0; g.porte = null; return true; }
 export function refuser(g) { g.porte = null; }
