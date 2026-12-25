@@ -1,4 +1,5 @@
 // Images peintes : salles et personnages. Ce qui n'a pas encore d'image garde le dessin vectoriel.
+import { modDe } from './mods.js';
 const VERSION = new URL(import.meta.url).search; // le « ?v= » de index.html : un navigateur ne garde jamais une ancienne image
 const SALLES = ['heros', 'agricultrice', 'boulangere', 'mineuse', 'puisatiere'];
 export const PERSONNAGES = {
@@ -32,7 +33,7 @@ export function ameliorations(m, rang) { // liste à dessiner, ou null tant que 
   const l = (PALIERS_PROPRES[m] || PALIERS).slice(0, rang).flat().map(([n, x, y, h]) => ({ n, im: objet(n), x, y, h }));
   return l.every(o => o.im) ? l : null;
 }
-export const persoP = L => L.peint && PERSONNAGES[L.peint] ? charge(`img/p-${L.peint}.webp`) : null;
+export const persoP = L => modDe(L) || (L.peint && PERSONNAGES[L.peint] ? charge(`img/p-${L.peint}.webp`) : null);
 export const matiere = n => charge(`img/m-${n}.webp`);
 export function busteP(L, pret) { // image du buste, ou null en attendant : pret() est appelé à son arrivée
   if (!L.peint || !PERSONNAGES[L.peint]) return null;

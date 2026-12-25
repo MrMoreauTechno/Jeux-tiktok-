@@ -15,3 +15,5 @@ Règles d'écriture : les habitantes arrivent toujours adultes par la porte. Les
 Sauvegarde : `localStorage`, clé `toc-toc-bunker-1`. Ajouter `#test` à l'adresse donne accès à l'état dans la console (`TTB`).
 
 Police : Baloo 2, licence OFL (`lib/baloo-2-LICENSE.txt`).
+
+Mods (ordinateur) : Menu, puis Mods. Le joueur remplace l'image du héros et des habitantes adultes ; tout reste dans son navigateur (`js/mods.js`).
