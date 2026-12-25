@@ -8,7 +8,7 @@ import { Goo, Waves } from './goo.js';
 const HALF = 7, DEPTH = 14, BW = 17, YAW = 0.47, PITCH = 0.93;
 const PER = 3, BILLS = 5;                       // articles par client, billets par client
 const RATE = [0, 3.2, 14, 30], CAPS = [15, 30, 60], SPEEDS = [5.2, 6.6, 8];
-const PRICE = { belt1: 25, mach: 60, count2: 60, belt2: 40, up: 50, drone: 80, mach3: 90, link: 100, open: 250 };
+const PRICE = { belt1: 25, dam: 35, mach: 60, count2: 60, belt2: 40, up: 50, drone: 80, mach3: 90, link: 100, open: 250 };
 let MX, MZ, PX, PZ, BELTS; const CX = [-3.6, 3.8], CZ = -5.6; // la disposition vient de zones.js
 
 // ===== Moteur ==============================================================
@@ -145,7 +145,7 @@ const happy = sprite(0.95, x => { x.beginPath(); x.arc(64, 64, 50, 0, 7); x.fill
 // Améliorations permanentes du labo, payées en étoiles, sans niveau maximum (sauf la vitesse).
 const LAB = [
   { id: 'flow', n: 'Débit des machines', t: l => `+${l * 15} %` }, { id: 'cap', n: 'Sac à dos', t: l => `+${l * 5} objets` }, { id: 'val', n: 'Prix de vente', t: l => `+${l * 20} %` }, { id: 'belt', n: 'Vitesse des tapis', t: l => `+${l * 12} %`, max: 15 },
-  { id: 'exp', n: 'Vente des anciennes matières', t: l => `+${l * 25} %` }, { id: 'suck', n: 'Aspirateur à fluide', t: l => `+${l * 15} % de portée`, max: 12 }, { id: 'turbo', n: 'Durée du turbo', t: l => `+${l * 1.5} s`.replace('.', ',') }, { id: 'spd', n: 'Baskets', t: l => `+${l * 5} %`, max: 12 }];
+  { id: 'exp', n: 'Vente des anciennes matières', t: l => `+${l * 25} %` }, { id: 'suck', n: 'Aspirateur à fluide', t: l => `+${l * 15} % de portée`, max: 12 }, { id: 'dam', n: 'Réservoir solide', t: l => `+${l * 15} s avant la 1re fuite`, max: 10 }, { id: 'turbo', n: 'Durée du turbo', t: l => `+${l * 1.5} s`.replace('.', ',') }, { id: 'spd', n: 'Baskets', t: l => `+${l * 5} %`, max: 12 }];
 const lab = id => S.lab[id] || 0, labCost = l => 1 + Math.floor(l * 0.75), tb = x => S.turbo > 0 ? x : 1;
 const capMax = () => Math.min(150, CAPS[S.cap] + lab('cap') * 5), rate = () => RATE[Z.lvl] * (1 + lab('flow') * 0.15) * (Z.d.trait?.rate || 1) * tb(2), billV = () => Z.d.mult * (1 + lab('val') * 0.2) * (Z.d.trait?.pay || 1);
 const joyMark = () => { happy.userData.t = 1.5; };
@@ -167,6 +167,7 @@ const icons = {
   cap(x) { x.beginPath(); x.roundRect(82, 48, 92, 76, 20); x.fill(); x.lineWidth = 11; x.beginPath(); x.arc(128, 48, 22, Math.PI, 0); x.stroke(); x.clearRect(100, 84, 56, 8); },
   spd(x) { for (const o of [0, 46]) { x.beginPath(); [[74 + o, 36], [104 + o, 36], [140 + o, 78], [104 + o, 120], [74 + o, 120], [110 + o, 78]].forEach(p => x.lineTo(...p)); x.closePath(); x.fill(); } },
   open(x) { x.lineWidth = 11; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const X = 128 + a * 46, Y = 76 + b * 44; x.beginPath(); x.moveTo(128 + a * 12, 76 + b * 12); x.lineTo(X, Y); x.moveTo(X - a * 26, Y); x.lineTo(X, Y); x.lineTo(X, Y - b * 26); x.stroke(); } },
+  dam(x) { x.beginPath(); x.moveTo(128, 20); x.lineTo(178, 38); x.quadraticCurveTo(178, 100, 128, 128); x.quadraticCurveTo(78, 100, 78, 38); x.closePath(); x.fill(); x.save(); x.strokeStyle = '#8d7052'; x.lineWidth = 11; x.lineJoin = 'round'; x.beginPath(); x.moveTo(104, 72); x.lineTo(122, 90); x.lineTo(154, 54); x.stroke(); x.restore(); },
   link(x) { x.lineWidth = 11; x.beginPath(); x.moveTo(66, 108); x.lineTo(160, 108); x.lineTo(160, 58); x.stroke(); x.beginPath(); x.moveTo(132, 62); x.lineTo(188, 62); x.lineTo(160, 26); x.closePath(); x.fill(); for (const a of [70, 104]) x.fillRect(a, 74, 24, 24); },
   drone(x) { x.beginPath(); x.roundRect(98, 58, 60, 44, 12); x.fill(); x.lineWidth = 9; for (const a of [-1, 1]) { x.beginPath(); x.moveTo(128 + a * 30, 62); x.lineTo(128 + a * 58, 42); x.stroke(); x.fillRect(128 + a * 58 - 26, 30, 52, 9); } x.beginPath(); x.arc(128, 112, 12, 0, Math.PI); x.stroke(); },
   mach(x) { x.beginPath(); x.arc(128, 74, 40, Math.PI, 0); x.lineTo(168, 108); x.lineTo(88, 108); x.fill(); x.fillRect(76, 112, 104, 14); x.fillRect(116, 22, 24, 14); },
@@ -231,7 +232,7 @@ const css = c => c, fogTo = new T.Color(0x5aa757);
 function newZone(k) {
   const d = zone(k), z = zz(k); syncChunks(k); ({ MX, MZ, PX, PZ, belts: BELTS } = d.L); S.gauge = Math.min(S.gauge, 0.99); goo.reset(z, d.liquid); waves.reset(); dropB.m.material.color.set(d.liquid[1]); $('gz').style.background = `linear-gradient(${css(d.liquid[2])}, ${css(d.liquid[1])} 45%, ${css(d.liquid[0])})`;
   goodsOld?.dispose(); goodsOld = goods.m.geometry; goods.geo(M.goodsGeo(d.kind, d.col)); goods.m.material = d.kind === 'can' ? M.mats.main : M.mats.shiny; fogTo.set(d.biome.fog);
-  Z = { leak: 0, leakT: 16, sucked: 0, k, d, lvl: 0, produced: 0, total: d.crowd * PER, acc: 0, pad: 0, tiles: [], counters: CX.map(x => ({ x, stock: 0, t: 0, belt: null, built: false })), crowd: [], left: d.crowd, flags: {}, clear: false };
+  Z = { leak: 0, leakT: 22 + lab('dam') * 15, safe: 0, sucked: 0, k, d, lvl: 0, produced: 0, total: d.crowd * PER, acc: 0, pad: 0, tiles: [], counters: CX.map(x => ({ x, stock: 0, t: 0, belt: null, built: false })), crowd: [], left: d.crowd, flags: {}, clear: false };
   if (S.links) buildExport(false);
   const pad = new T.Group(), a = new T.Mesh(new T.BoxGeometry(2.7, 0.05, 2.3), new T.MeshStandardMaterial({ color: 0xf3f6f8, roughness: 0.8 })), b = new T.Mesh(new T.BoxGeometry(2.45, 0.06, 2.05), new T.MeshStandardMaterial({ color: 0x7c8794, roughness: 0.9 }));
   b.position.y = 0.01; a.receiveShadow = b.receiveShadow = true; pad.add(a, b); pad.position.set(PX, 0.03, PZ + z); root().add(pad); Z.padM = pad;
@@ -261,6 +262,7 @@ function progress() { // fait apparaître les dalles au bon moment
   const f = Z.flags, m = Z.d.mult, z = Z, sold = Z.d.crowd - Z.left, n = Z.k;
   const upCap = n % 2 === 0, canUp = upCap ? S.cap < 2 : S.spd < 2;
   if (!f.b1 && sold >= 3) { f.b1 = 1; addTile('belt1', -2.9, -1.1, PRICE.belt1, 'belt', 'Achète le tapis', () => { buildBelt(0); f.b1d = 1; }); }
+  if (!f.dm && Z.lvl && (sold >= 3 || n) && Z.left && !cine) { f.dm = 1; addTile('dam', -5.1, 5.55, PRICE.dam, 'dam', 'Renforce le réservoir', secure); }
   if (f.b1d && !f.m2 && Z.left) { f.m2 = 1; addTile('mach', 0.6, 5.6, PRICE.mach, 'up', 'Améliore la machine', () => { buildMachine(2); f.m2d = 1; });
     const c = Z.counters[1]; c.g = M.makeCounter(true); c.g.position.set(c.x, 0, CZ + zz(n)); root().add(c.g); popIn(c.g); c.blk = 1; block(c.x, CZ + zz(n), 1.45, 0.65);
     addTile('count2', 3.9, -3.1, PRICE.count2, 'counter', 'Ouvre le 2e comptoir', () => { buildCounter(1); f.c2d = 1; }); }
@@ -270,7 +272,7 @@ function progress() { // fait apparaître les dalles au bon moment
   if (n && f.b1d && !f.ln && S.links < n && Z.left) { f.ln = 1; addTile('link', -0.4, -4.4, PRICE.link, 'link', `Relie ${zone(n - 1).name} au tapis`, () => { S.links = n; buildExport(true); save(); toast(`${zone(n - 1).name} se vend tout seul !`); toastT = 3; }); }
   if (n > 1 && f.b2d && !f.m3 && Z.left && Z.produced < Z.total) { f.m3 = 1; addTile('mach', 0.6, 5.6, PRICE.mach3, 'up', 'Machine géante', () => { buildMachine(3); f.m3d = 1; }); }
   if (!Z.left && !Z.clear) {
-    const st = 1 + (Z.sucked >= 120) + !!(f.b2d && f.m2d); S.stars += st; toast(`Zone vidée ! +${st} étoile${st > 1 ? 's' : ''}`); toastT = 3; labBtn();
+    const st = 1 + (Z.safe || Z.sucked >= 120) + !!(f.b2d && f.m2d); S.stars += st; toast(`Zone vidée ! +${st} étoile${st > 1 ? 's' : ''}`); toastT = 3; labBtn();
     Z.clear = true; [...Z.tiles].filter(t => !['up', 'drone', 'link'].includes(t.id)).forEach(t => t.kill()); spark(0, 1, zz(n) - 6, 60, 8); A.play('build');
     addTile('open', 0.1, -3.6, n ? 340 : PRICE.open, 'open', 'Ouvre la zone suivante', () => { S.k = n + 1; openZone(n + 1); });
   }
@@ -295,23 +297,29 @@ function exportStep(dt) {
 }
 
 // ===== Fuites, aspirateur et turbo ==========================================
+function secure() { // réservoir renforcé : plus aucune fuite dans cette zone
+  const b = basins[Z.k]; Z.safe = 1; if (Z.leak === 1) Z.leak = 0; if (Z.leak === 2) Z.pour = 0; b.tb = 0; b.tr = 0;
+  const g = M.makeBraces(); g.position.set(-HALF + 0.2, 0, zz(Z.k)); root().add(g); tween(0.6, t => g.scale.set(1, Math.max(0.01, back(t)), 1)); for (let i = -2; i < 3; i++) spark(-6.7, 1, zz(Z.k) + i * 2.6, 8, 3);
+  toast('Réservoir renforcé : plus de fuite !'); toastT = 2.8;
+}
+const charge = v => { if (S.turbo <= 0) S.gauge = Math.min(1, S.gauge + v); };
 function fluids(dt) {
   const k = Z.k, z = zz(k), b = basins[k], live = Z.lvl && Z.produced < Z.total && !cine;
   // lac : tourbillon de pompage et bulles
   const u = b.liq.userData.u.uV.value; u.z += ((live ? tb(1.5) * (Z.lvl > 1 ? 1 : 0.6) : 0) - u.z) * Math.min(1, dt * 2);
   if (live) waves.hit(0.985, (MZ + HALF) / DEPTH, 4.5, -dt * (Z.lvl > 1 ? 30 : 16)); if (rnd() < dt * 1.6) waves.hit(rnd(), rnd(), rnd(2, 4), rnd(-2.6, 2.6)); waves.step(dt);
   // fuites
-  if (live && (Z.flags.b1d || k)) Z.leakT -= dt * (Z.d.trait?.leak ? 2 : 1);
-  if (Z.leakT < 1.6 && !Z.leak && live) { Z.leak = 1; Z.leakZ = rnd(-3.4, 0.4); b.tb = 1.3; b.tr = 1; A.play('crack'); toast('Attention, ça va fuir !'); toastT = 1.5; }
+  if (live && !Z.safe && (Z.flags.b1d || k)) Z.leakT -= dt * (Z.d.trait?.leak ? 1.6 : 1);
+  if (Z.leakT < 4 && !Z.leak && live && !Z.safe) { Z.leak = 1; Z.leakZ = rnd(-3.4, 0.4); b.tb = 1.3; b.tr = 1; A.play('crack'); toast('Renforce vite le réservoir !'); toastT = 2.5; }
   if (Z.leak && Z.leakT < 0) {
     if (Z.leak === 1) { Z.leak = 2; Z.pour = 150; shake = 0.35; A.play('burst'); waves.hit(1, (Z.leakZ + HALF) / DEPTH, 7, -9); }
     if (Z.pour > 0) { Z.pf = (Z.pf || 0) + dt * 78; while (Z.pf > 1 && Z.pour > 0) { Z.pf--; Z.pour--; goo.add(-6.3, Z.leakZ + rnd(-0.5, 0.5), rnd(6, 13), rnd(-3.4, 3.4)); if (rnd() < 0.45) splash(-6.9, 0.9, z + Z.leakZ + rnd(-0.4, 0.4), 1, 2.4, rnd(3, 7)); } }
-    else { Z.leak = 0; Z.leakT = rnd(20, 28); b.tb = 0.12; b.tr = 0; }
+    else { Z.leak = 0; Z.leakT = rnd(60, 80); b.tb = Z.safe ? 0 : 0.12; b.tr = 0; }
   }
   // aspiration
   const bl = obstacles.filter(o => o.w && Math.abs(o.z - z) < HALF + 1).map(o => ({ ...o, lz: o.z - z }));
   goo.step(dt, P.x, P.z - z, 2.3 * (1 + lab('suck') * 0.15), bl, (x, gz) => {
-    Z.sucked++; A.play('slurp', Z.sucked, 0.03); if (S.turbo <= 0) S.gauge = Math.min(1, S.gauge + 1 / 130); if (rnd() < 0.3) splash(P.x, 0.5, P.z, 1, 2.5);
+    Z.sucked++; A.play('slurp', Z.sucked, 0.03); charge(1 / 130); if (rnd() < 0.3) splash(P.x, 0.5, P.z, 1, 2.5);
     if (Z.sucked % 5 === 0) fly('bill', _t.set(x, 0.2, gz + z), () => stackTop(P.billN, -1), 0.35, 1.5, () => { S.money += Math.max(1, Math.round(billV())); bump = 1; A.play('cash', Z.sucked); });
   });
   if (S.gauge >= 1 && S.turbo <= 0) { S.turbo = S.turboMax = 9 + lab('turbo') * 1.5; toast('TURBO !'); toastT = 2; A.play('open'); joyMark(); flash(P.x, P.z, 1.6); navigator.vibrate?.(60); }
@@ -384,7 +392,7 @@ function economy(dt) {
       let best = null, bd = 1e9; for (const p of Z.crowd) if (!p.st && p.born > 0.4) { const d = (p.x - c.x) ** 2 + (p.z - z - CZ) ** 2; if (d < bd) { bd = d; best = p; } }
       if (best) {
         c.t = 0.17 / tb(1.6) / (Z.d.trait?.serve || 1); c.stock -= PER; best.st = 1;
-        for (let i = 0; i < PER; i++) fly(k, _t.set(c.x + 0.55, 1.3 + i * 0.3, z + CZ), new T.Vector3(best.x, 1.5 + i * 0.3, best.z), 0.38 + i * 0.05, 2.2, i < PER - 1 ? null : () => { best.st = 2; Z.left--; pay(best, c); });
+        for (let i = 0; i < PER; i++) fly(k, _t.set(c.x + 0.55, 1.3 + i * 0.3, z + CZ), new T.Vector3(best.x, 1.5 + i * 0.3, best.z), 0.38 + i * 0.05, 2.2, i < PER - 1 ? null : () => { best.st = 2; Z.left--; charge(Z.safe ? 1 / 70 : 1 / 160); pay(best, c); });
       }
     }
   }
