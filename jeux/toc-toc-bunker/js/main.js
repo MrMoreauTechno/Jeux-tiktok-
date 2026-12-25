@@ -1,5 +1,5 @@
 // Interface : relie les règles (jeu.js), la vue (scene.js) et les panneaux HTML.
-import { PRODUITS, METIERS, RARETES, ESPECES, CARACTERES, CONFIDENCES, COMBOS, PLANS, CHAPITRES, DOMAINES, domaineDe, objectif } from './data.js';
+import { PRODUITS, METIERS, RARETES, ESPECES, CARACTERES, CONFIDENCES, MERCIS, COMBOS, PLANS, CHAPITRES, DOMAINES, domaineDe, objectif } from './data.js';
 import * as J from './jeu.js';
 import { creeScene, court } from './scene.js';
 import { dessine, mix } from './perso.js';
@@ -87,7 +87,7 @@ function blocEquipe(i, s) {
 }
 function blocFamille(i, p, conf) {
   const F = p.famille, d = DOMAINES[domaineDe(p.metier)];
-  if (!F) return `<div class="bloc"><h3>Famille</h3><p class="doux">${conf >= 4 ? `${p.nom} et toi pouvez fonder une famille. Chaque enfant donnera +6 % : ${d.texte}.` : 'À 4 cœurs de confiance, vous pourrez fonder une famille.'}</p>${conf >= 4 ? `<div style="margin-top:9px">${bouton('famille', 'Fonder une famille', true, 'large')}</div>` : ''}</div>`;
+  if (!F) return `<div class="bloc"><h3>Famille</h3><p class="doux">${conf >= 4 ? `${p.nom} et toi pouvez décider ensemble de fonder une famille. Chaque enfant donnera +6 % : ${d.texte}.` : 'À 4 cœurs de confiance, vous pourrez fonder une famille.'}</p>${conf >= 4 ? `<div style="margin-top:9px">${bouton('famille', 'Lui en parler', true, 'large')}</div>` : ''}</div>`;
   const n = F.enfants.length, c = J.coutEnfant(g, i);
   return `<div class="bloc"><h3>${d.nom}</h3><p class="doux">${maj(d.texte)} : +${n * 6} % grâce à ${n > 1 ? `ses ${n} enfants` : n ? 'son enfant' : 'ses futurs enfants'}.</p>${n ? `<div class="enfants">${F.enfants.map((e, k) => `<div><div class="portrait" data-p="${e.id}" style="--k:#e6c48e"></div><b>${e.nom}</b><br>${e.role === 'metier' ? 'Apprend le métier : +30 %' : e.role === 'explo' ? 'Aide un autre abri' : J.ageEnfant(g, e) + ' ans'}${e.pret && !e.role ? `<div class="pile" style="gap:7px;margin-top:6px">${bouton(`metier:${k}`, 'Métier')}${bouton(`explo:${k}`, 'Partir aider')}</div>` : ''}</div>`).join('')}${'<div></div>'.repeat(3 - n)}</div>` : ''}${F.attente ? '<p style="margin-top:8px">La chambre est prête. Un enfant rejoindra la famille demain matin.</p>' : n < J.ENFANTS_MAX ? `<div style="margin-top:9px">${bouton('enfant', `Préparer une chambre <span class="prod">${ic('boulon')}${court(c)}</span>`, g.boulons >= c, 'large')}</div><p class="doux" style="margin-top:7px">Une bouche de plus à nourrir, et 3 enfants au maximum.</p>` : ''}</div>`;
 }
@@ -142,7 +142,7 @@ const ACTIONS = {
   refuser() { J.refuser(g); fermePorte(); info('Elle repassera peut-être un jour.'); },
   echanger() { if (J.echanger(g)) { fermePorte(); A.joue('sous'); info('Affaire conclue !'); } else A.joue('non'); },
   niveau: ameliore,
-  parler() { const p = g.salles[feuille.i].p, r = J.parler(g, feuille.i); if (!r) return A.joue('non'); confiance(p, r); if (!r.monte) { const T = [...METIERS[p.metier].phrases, ...ESPECES[p.L.sp].phrases, ...CARACTERES[p.caractere].phrases].filter(x => message !== `« ${x} »`); message = `« ${T[Math.random() * T.length | 0]} »`; } },
+  parler() { const p = g.salles[feuille.i].p, r = J.parler(g, feuille.i); if (!r) return A.joue('non'); confiance(p, r); if (!r.monte) { const T = [...METIERS[p.metier].phrases, ...ESPECES[p.L.sp].phrases, ...CARACTERES[p.caractere].phrases, ...(J.niveauConfiance(p) >= 2 ? MERCIS : [])].filter(x => message !== `« ${x} »`); message = `« ${T[Math.random() * T.length | 0]} »`; } },
   offrir() { const p = g.salles[feuille.i].p, r = J.offrir(g, feuille.i); if (!r) { A.joue('non'); info(`Il te faut plus de ${PRODUITS[p.aime].nom}`, p.aime); return; } confiance(p, r); if (!r.monte) message = '« Oh, merci ! C’est exactement ce que j’aime. »'; },
   aider() { J.aider(g, feuille.i); info(g.aide ? `Tu pars aider : ${METIERS[g.salles[feuille.i].p.metier].salle}` : 'Tu rentres chez toi'); },
   deplacer() { if (g.salles.filter(Boolean).length < 2) return; mode = feuille.i; scene.deplacer(mode); $('mode').classList.add('on'); fermer(); },
@@ -200,6 +200,7 @@ function raconte(k, d) {
   else if (k === 'evenement') { A.joue('alarme'); if (d.type === 'tempete') { scene.secoue(1); } if (!feuille && !$('porte').classList.contains('on')) ACTIONS.even(); }
   else if (k === 'fin-evenement') { const T = { tempete: ['Tout est réparé', 'La tempête s’éloigne, les murs tiennent'], raid: ['Les drones sont en miettes', 'Les drones repartent avec un petit butin'], meteorite: ['Météorite cassée', 'La météorite a refroidi'] }[d.type]; info(`${T[d.gagne ? 0 : 1]}${d.boulons ? ` : +${court(d.boulons)} boulons` : ''}${d.etoiles ? ' et 1 étoile' : ''}${d.perdu ? ` : -${court(d.perdu)} boulons` : ''}`, d.gagne ? 'etoile' : 'bouclier'); A.joue(d.gagne ? 'bienvenue' : 'non'); }
   else if (k === 'enfant') { info(`${d.e.nom} rejoint la famille de ${d.mere.nom}`, 'coeur'); A.joue('bienvenue'); scene.viseSalle(d.i); sauve(); }
+  else if (k === 'cadeau') { info(`${d.p.nom} te remercie : ${court(d.q)} ${PRODUITS[d.produit].nom}${d.et ? ' et une étoile' : ''}`, 'coeur'); A.joue('coeur'); scene.joie(d.p.id); }
   else if (k === 'grand') { info(`${d.e.nom} a 18 ans et peut choisir sa voie`, 'etoile'); }
   else if (k === 'retour' && Math.random() < .35) info(`${d.e.nom} envoie ${court(d.q)} ${PRODUITS[d.p].nom}${d.et ? ' et une étoile' : ''}`, d.p);
 }

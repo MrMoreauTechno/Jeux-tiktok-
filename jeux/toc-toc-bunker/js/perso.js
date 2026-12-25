@@ -332,10 +332,12 @@ const PEINTRES = {
   dos: (c, L, T) => { dos(c, L, T); cheveuxDos(c, L); }, jambe, bras, corps,
   ouvert: (c, L, T) => tete(c, L, T, 'ouvert'), ferme: (c, L, T) => tete(c, L, T, 'ferme'), joie: (c, L, T) => tete(c, L, T, 'joie'),
 };
+const enMemoire = new Set(); // seuls les 40 derniers personnages vus gardent leurs images
 export function vignettes(L) {
   const T = TENUES[L.tenue], v = {};
   return nom => {
-    if (v[nom]) return v[nom];
+    if (v[nom]) { if (nom === 'corps') { enMemoire.delete(v); enMemoire.add(v); } return v[nom]; }
+    enMemoire.add(v); if (enMemoire.size > 40) { const vieux = enMemoire.values().next().value; enMemoire.delete(vieux); for (const k in vieux) { vieux[k].width = 0; delete vieux[k]; } }
     const [x, y, w, h] = CADRES[nom] || CADRES.tete, t = document.createElement('canvas'); t.width = w * K; t.height = h * K;
     const c = t.getContext('2d'); c.scale(K, K); c.translate(-x, -y); c.lineJoin = c.lineCap = 'round';
     PEINTRES[nom](c, L, T); t.pos = [x, y, w, h]; return v[nom] = t;

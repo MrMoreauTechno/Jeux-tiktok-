@@ -1,5 +1,5 @@
 // Règles du jeu, sans affichage : tout l'état tient dans un objet simple qui se sauvegarde en JSON.
-import { PRODUITS, METIERS, RARETES, ESPECES, CARACTERES, COMBOS, PLANS, DOMAINES, domaineDe, PRENOMS, CHAPITRES, objectif } from './data.js';
+import { PRODUITS, METIERS, RARETES, ESPECES, CARACTERES, COMBOS, PLANS, domaineDe, PRENOMS, CHAPITRES, objectif } from './data.js';
 import { mix, COIFFES, FRANGE_NOMS } from './perso.js';
 
 export const JOUR = 150, NUIT = 105; // durée d'une journée en secondes, et moment où la nuit tombe
@@ -29,21 +29,35 @@ export function comboDe(g, i) {
   const a = g.salles[i], b = g.salles[voisine(i)];
   return a && b ? COMBOS.find(([x, y]) => (x === a.p.metier && y === b.p.metier) || (y === a.p.metier && x === b.p.metier)) : undefined;
 }
-const cumul = (g, cle) => g.salles.reduce((s, x, i) => s + (x && METIERS[x.p.metier][cle] ? METIERS[x.p.metier][cle] * force(g, i) : 0), 0);
+// Totaux du bunker, recalculés une fois par pas de temps ou après une action : le jeu reste fluide avec des centaines de salles
+const totaux = new WeakMap();
+export const change = g => { totaux.delete(g); };
+function total(g) {
+  let T = totaux.get(g); if (T && T.t === g.t && T.n === g.salles.length) return T;
+  totaux.set(g, T = { t: g.t, n: g.salles.length, equipes: new Map(), enfants: {}, liste: [], cumuls: {} });
+  const place = new Map(); g.salles.forEach((s, i) => { if (s) place.set(s.p.id, i); });
+  g.salles.forEach((s, i) => {
+    if (s?.va) { const h = place.get(s.va); if (h === undefined) delete s.va; else T.equipes.set(h, [...(T.equipes.get(h) || []), i]); }
+    if (s?.p.famille) { const d = domaineDe(s.p.metier); T.enfants[d] = (T.enfants[d] || 0) + s.p.famille.enfants.length; T.liste.push(...s.p.famille.enfants); }
+  });
+  for (const cle of ['moral', 'defense', 'remise', 'chance']) T.cumuls[cle] = g.salles.reduce((n, s, i) => n + (s && METIERS[s.p.metier][cle] ? METIERS[s.p.metier][cle] * force(g, i) : 0), 0);
+  return T;
+}
+const cumul = (g, cle) => total(g).cumuls[cle];
 /* ---------- équipes ----------
    Une habitante peut prêter main-forte dans une autre salle (s.va = id de celle qui y travaille).
    Sa propre salle tourne alors à moitié. Rien n'est déplacé : elle peut rentrer quand on veut. */
-export const equipe = (g, i) => { const id = g.salles[i]?.p.id; return g.salles.flatMap((s, k) => s?.va === id ? [k] : []); };
+export const equipe = (g, i) => total(g).equipes.get(i) || [];
 export const placesEquipe = (g, i) => g.salles[i].p.metier === 'heros' ? 0 : g.salles[i].niveau >= 10 ? 2 : 1;
 export const apport = (g, i, k) => (domaineDe(g.salles[i].p.metier) === domaineDe(g.salles[k].p.metier) ? .6 : .4) + (niveauConfiance(g.salles[k].p) >= 3 ? .1 : 0);
 export const bonusEquipe = (g, i) => { const e = equipe(g, i); return e.reduce((n, k) => n + apport(g, i, k), 0) + (e.length >= 2 ? .2 : 0); };
 export const peutRejoindre = (g, i, k) => i !== k && !!g.salles[k] && !!g.salles[i] && g.salles[k].p.metier !== 'heros' && !g.salles[k].va && !g.salles[i].va && !equipe(g, k).length && equipe(g, i).length < placesEquipe(g, i);
-export function rejoindre(g, i, k) { if (!peutRejoindre(g, i, k)) return false; g.salles[k].va = g.salles[i].p.id; if (g.aide === k) g.aide = 0; return true; }
-export function rentrer(g, k) { if (g.salles[k]) delete g.salles[k].va; }
+export function rejoindre(g, i, k) { if (!peutRejoindre(g, i, k)) return false; g.salles[k].va = g.salles[i].p.id; if (g.aide === k) g.aide = 0; change(g); return true; }
+export function rentrer(g, k) { if (g.salles[k]) delete g.salles[k].va; change(g); }
 export const salleDe = (g, id) => g.salles.findIndex(s => s?.p.id === id);
 
-const enfantsDuDomaine = (g, d) => g.salles.reduce((n, s) => n + (s?.p.famille && DOMAINES[d].metiers.includes(s.p.metier) ? s.p.famille.enfants.length : 0), 0);
-export const tousEnfants = g => g.salles.flatMap(s => s?.p.famille ? s.p.famille.enfants : []);
+const enfantsDuDomaine = (g, d) => total(g).enfants[d] || 0;
+export const tousEnfants = g => total(g).liste;
 export function force(g, i) { // puissance d'une salle, hors vitesse
   const s = g.salles[i];
   const d = domaineDe(s.p.metier), aides = s.p.famille ? s.p.famille.enfants.filter(e => e.role === 'metier').length : 0;
@@ -53,7 +67,7 @@ export const vitesse = (g, i) => 2 ** [5, 10, 20, 35, 50].filter(n => g.salles[i
 export const defense = g => Math.round(10 + 15 * plan(g, 'porte') + cumul(g, 'defense'));
 export const remise = g => 1 - Math.min(.5, cumul(g, 'remise'));
 export const prix = (g, p) => PRODUITS[p].prix * (1 + .15 * plan(g, 'marche'));
-export const coutCreuser = g => { const n = g.salles.length; return Math.round((n < 9 ? 20 * 2.05 ** (n - 1) : 20 * 2.05 ** 8 * 1.52 ** (n - 9)) * remise(g)); };
+export const coutCreuser = g => { const n = g.salles.length; return Math.round(20 * 2.05 ** Math.min(n - 1, 8) * 1.52 ** Math.max(0, Math.min(n, 30) - 9) * 1.25 ** Math.max(0, Math.min(n, 60) - 30) * 1.1 ** Math.max(0, n - 60) * remise(g)); };
 export const coutNiveau = (g, i) => { const s = g.salles[i], m = METIERS[s.p.metier]; return Math.round((14 + m.palier ** 1.7 * 9) * 1.42 ** (s.niveau - 1) * remise(g)); };
 export const heuresAbsence = g => 4 + 2 * plan(g, 'veilleuse');
 export const nuit = g => g.heure >= NUIT;
@@ -68,6 +82,7 @@ export function visiteuse(g, metierVoulu) {
   const sp = pondere(Object.keys(ESPECES).filter(e => ESPECES[e].rarete <= rarete), e => ESPECES[e].poids * (g.especes.includes(e) ? 1 : 2) * (1 + ESPECES[e].rarete));
   const E = ESPECES[sp], poil = un(E.poils), marques = ['#5fd0ff', '#ff9ec4', '#ffd34d', '#7ee0a0', '#c79bff', '#ff8a5c'];
   const age = entier(...E.ages), marque = un(marques), pris = new Set(g.salles.filter(Boolean).map(s => s.p.nom));
+  const suites = ['l’Ancienne', 'du Nord', 'des Dunes', 'la Rousse', 'du Matin', 'Belle-Étoile', 'des Brumes', 'du Rivage', 'la Douce', 'des Collines', 'du Grand Pont', 'la Vaillante', 'des Neiges', 'du Verger'].flatMap(x => E.noms.map(y => `${y} ${x}`)).filter(x => !pris.has(x));
   const noms = E.noms.filter(x => !pris.has(x));
   const L = {
     sp, peau: un(E.peaux), poil, poil2: un([mix(poil, '#ffffff', .45), marque, mix(poil, '#1c1230', .4)]), oeil: un(['#4a90d0', '#4fae5a', '#a8662a', '#8a5ad0', '#2fa7a0', '#d0982a', '#c8485a', '#6b7a8c']),
@@ -76,7 +91,7 @@ export function visiteuse(g, metierVoulu) {
   if (sp === 'humaine' && age > 50) L.poil = un(['#c9c6d0', '#9a97a4', '#e6e2ea']);
   L.peau2 = sp === 'dragonne' ? mix(L.poil, '#ffffff', .15) : mix(L.peau, L.marque, .5);
   const aimables = Object.keys(PRODUITS).filter(p => PRODUITS[p].repas || ['relique', 'tissu', 'herbe'].includes(p));
-  return { id: ++g.id, metier, nom: noms.length ? un(noms) : `${un(E.noms)} ${un(['l’Ancienne', 'du Nord', 'des Dunes', 'la Rousse', 'du Matin', 'Belle-Étoile', 'des Brumes'])}`, age, rarete, caractere: un(Object.keys(CARACTERES)), aime: un(aimables), jours: entier(3, 90), confiance: 0, bavarde: 0, L };
+  return { id: ++g.id, metier, nom: noms.length ? un(noms) : un(suites.length ? suites : E.noms), age, rarete, caractere: un(Object.keys(CARACTERES)), aime: un(aimables), jours: entier(3, 90), confiance: 0, bavarde: 0, L };
 }
 function sonner(g) {
   const premiers = ['agricultrice', 'boulangere', 'mineuse', 'puisatiere'], n = habitantes(g).length;
@@ -93,7 +108,7 @@ function sonner(g) {
 export function accueillir(g, k = 0) {
   const v = g.porte?.type === 'arrivee' && g.porte.choix[k]; if (!v) return null;
   let i = libre(g); const neuve = i < 0; if (i < 0 && !habitantes(g).length) i = g.salles.push(null) - 1; if (i < 0) return null;
-  g.salles[i] = salle(v); g.porte = null;
+  g.salles[i] = salle(v); g.porte = null; change(g);
   const neuf = !g.especes.includes(v.L.sp); if (neuf) g.especes.push(v.L.sp);
   const neufM = !g.metiers.includes(v.metier); if (neufM) g.metiers.push(v.metier);
   g.etoiles += (neuf ? 1 : 0) + (neufM ? 1 : 0) + v.rarete;
@@ -118,10 +133,10 @@ export function ramasser(g, i) {
   return { q, vendu };
 }
 export function creuser(g) { const c = coutCreuser(g); if (g.boulons < c || libre(g) >= 0) return false; g.boulons -= c; g.salles.push(null); g.sonne = Math.min(g.sonne, 8); return true; }
-export function ameliorer(g, i) { const c = coutNiveau(g, i); if (g.boulons < c) return false; g.boulons -= c; g.salles[i].niveau++; return true; }
-export function acheterPlan(g, n) { const k = plan(g, n), c = PLANS[n].cout(k); if (k >= PLANS[n].max || g.etoiles < c) return false; g.etoiles -= c; g.plans[n] = k + 1; return true; }
+export function ameliorer(g, i) { const c = coutNiveau(g, i); if (g.boulons < c) return false; g.boulons -= c; g.salles[i].niveau++; change(g); return true; }
+export function acheterPlan(g, n) { const k = plan(g, n), c = PLANS[n].cout(k); if (k >= PLANS[n].max || g.etoiles < c) return false; g.etoiles -= c; g.plans[n] = k + 1; change(g); return true; }
 export function vendre(g, p, q) { q = Math.min(q, g.stock[p] || 0); g.stock[p] -= q; const gain = q * prix(g, p); g.boulons += gain; return gain; }
-export function deplacer(g, a, b) { [g.salles[a], g.salles[b]] = [g.salles[b], g.salles[a]]; if (g.aide === a) g.aide = b; else if (g.aide === b) g.aide = a; return decouvre(g); }
+export function deplacer(g, a, b) { [g.salles[a], g.salles[b]] = [g.salles[b], g.salles[a]]; change(g); if (g.aide === a) g.aide = b; else if (g.aide === b) g.aide = a; return decouvre(g); }
 export function aider(g, i) { g.aide = g.aide === i ? 0 : i; }
 function gagneConfiance(p, n) { const a = niveauConfiance(p); p.confiance += n; const b = niveauConfiance(p); return { niveau: b, monte: b > a }; }
 export function parler(g, i) { const p = g.salles[i].p; if (g.t < p.bavarde) return null; p.bavarde = g.t + 60; g.paroles++; return gagneConfiance(p, 1); }
@@ -133,19 +148,24 @@ export function offrir(g, i) { const p = g.salles[i].p, n = Math.min(capacite(g)
 export const ENFANTS_MAX = 3, MAJEUR = 18;
 export const ageEnfant = (g, e) => Math.floor(4 + (g.jour - e.ne) * 1.5);
 export const peutFonder = (g, i) => i > 0 && !g.salles[i].p.famille && niveauConfiance(g.salles[i].p) >= 4;
-export function fonder(g, i) { if (!peutFonder(g, i)) return false; g.salles[i].p.famille = { depuis: g.jour, attente: false, enfants: [] }; return true; }
+export function fonder(g, i) { if (!peutFonder(g, i)) return false; g.salles[i].p.famille = { depuis: g.jour, attente: false, enfants: [] }; change(g); return true; }
 export const coutEnfant = (g, i) => Math.round((150 + coutCreuser(g) * .05) * (1 + g.salles[i].p.famille.enfants.length));
 export function preparerEnfant(g, i) { const f = g.salles[i].p.famille; if (!f || f.attente || f.enfants.length >= ENFANTS_MAX || g.boulons < coutEnfant(g, i)) return false; g.boulons -= coutEnfant(g, i); f.attente = true; return true; }
-export function orienter(g, i, k, role) { const e = g.salles[i].p.famille.enfants[k]; if (e.role || ageEnfant(g, e) < MAJEUR) return false; e.role = role; e.L = { ...e.L, tenue: role === 'metier' ? 'apprenti' : 'explorateur', jeune: e.L.homme }; return true; }
+export function orienter(g, i, k, role) { const e = g.salles[i].p.famille.enfants[k]; if (e.role || ageEnfant(g, e) < MAJEUR) return false; e.role = role; e.L = { ...e.L, tenue: role === 'metier' ? 'apprenti' : 'explorateur', jeune: e.L.homme }; change(g); return true; }
 function matin(g, dit) {
   g.salles.forEach((s, i) => { const e = s ? equipe(g, i) : []; if (e.length) for (const k of [i, ...e]) g.salles[k].p.confiance++; }); // travailler ensemble rapproche
+  const amies = g.salles.filter(s => s && s.p.metier !== 'heros' && niveauConfiance(s.p) >= 3);
+  if (amies.length && Math.random() < .5) { // petit cadeau de remerciement
+    const s = un(amies), sort = METIERS[s.p.metier].sort, p = sort ? Object.keys(sort)[0] : s.p.aime, et = Math.random() < .2 ? 1 : 0, q = Math.max(3, Math.ceil(capacite(g) * .08));
+    range(g, p, q); g.etoiles += et; dit('cadeau', { p: s.p, produit: p, q, et });
+  }
   g.salles.forEach((s, i) => {
     const f = s?.p.famille; if (!f) return;
     if (f.attente) {
       f.attente = false; const garcon = Math.random() < .5, M = s.p.L, pris = tousEnfants(g).map(e => e.nom), noms = PRENOMS[garcon ? 'garcon' : 'fille'];
       const libres = noms.filter(n => !pris.includes(n));
       const e = { id: ++g.id, nom: un(libres.length ? libres : noms), garcon, ne: g.jour, role: null, L: { sp: M.sp, peau: Math.random() < .6 ? M.peau : mix(M.peau, g.salles[0]?.p.L.peau || M.peau, .5), peau2: M.peau2, poil: Math.random() < .7 ? M.poil : mix(M.poil, '#5a3a26', .5), poil2: M.poil2, oeil: Math.random() < .5 ? M.oeil : '#4a90d0', marque: M.marque, homme: garcon, jeune: true, coiffe: un(['carre', 'court', 'demi', 'queue']), frange: un(['droite', 'cote', 'meches']), tenue: un(['enfant', 'enfant2']), rousseur: Math.random() < .4 } };
-      f.enfants.push(e); dit('enfant', { i, e, mere: s.p });
+      f.enfants.push(e); change(g); dit('enfant', { i, e, mere: s.p });
     }
     f.enfants.forEach((e, k) => {
       if (!e.role && !e.pret && ageEnfant(g, e) >= MAJEUR) { e.pret = true; dit('grand', { i, k, e, mere: s.p }); }
