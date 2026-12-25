@@ -1,5 +1,6 @@
 // Décor des salles, 330 x 200, dessiné une fois puis gardé en image. Le mur du fond est en retrait pour donner de la profondeur.
 import { mix } from './perso.js';
+import { ameliorations } from './peintures.js';
 export const RW = 330, RH = 200, SOL = 184;
 const N = '#241630', S = 156; // S : bas du mur du fond
 let c;
@@ -49,13 +50,14 @@ const DECORS = {
 
 const cache = new Map();
 export function salle(metier, niveau, echelle, peinture) { // image de la salle, gardée tant qu'elle sert
-  const rang = [5, 10, 20].filter(n => niveau >= n).length, cle = metier + rang + '@' + echelle + (peinture ? 'p' : '');
+  const rang = [5, 10, 20].filter(n => niveau >= n).length, objets = peinture && ameliorations(metier, rang), cle = metier + rang + '@' + echelle + (peinture ? objets ? 'p' : 'a' : '');
   let t = cache.get(cle); if (t) { cache.delete(cle); cache.set(cle, t); return t; }
   t = document.createElement('canvas'); t.width = RW * echelle; t.height = RH * echelle;
   c = t.getContext('2d'); c.scale(echelle, echelle); c.lineJoin = c.lineCap = 'round';
-  if (peinture) c.drawImage(peinture, 0, 0, RW, RH);
-  else fond(metier);
-  rangs(rang);
+  if (peinture) {
+    c.drawImage(peinture, 0, 0, RW, RH);
+    for (const { n, im, x, y, h } of objets || []) { const l = h * im.width / im.height; if (n === 'lampe') halo(x, y - h / 2, 70, '#ffb45a', .5); else ombre(x, l * .55, y - 1); c.drawImage(im, x - l / 2, y - h, l, h); if (n === 'poele') halo(x, y - h * .22, 60, '#ff8a3a', .5); }
+  } else { fond(metier); rangs(rang); }
   cache.set(cle, t); if (cache.size > 30) { const k = cache.keys().next().value; cache.get(k).width = 0; cache.delete(k); }
   return t;
 }

@@ -126,6 +126,20 @@ export const domaineDe = m => Object.keys(DOMAINES).find(d => DOMAINES[d].metier
 export const PRENOMS = { fille: ['Lila', 'Zoé', 'Anouk', 'Jade', 'Romy', 'Alba', 'Suzie', 'Nina', 'Maya', 'Capucine', 'Iris', 'Lou'], garcon: ['Milo', 'Noé', 'Basile', 'Tom', 'Kenji', 'Sacha', 'Oscar', 'Ilan', 'Marius', 'Eliott', 'Nino', 'Gaspard'] };
 export const PHRASES_ENFANT = ['Regarde, j’ai fait un dessin du bunker !', 'On joue à cache-cache dans l’ascenseur ?', 'Aujourd’hui, à l’école, on a appris les étoiles.', 'J’ai compté douze tuyaux !', 'Quand je serai grand, je verrai la mer.', 'C’est quoi, un nuage ?'];
 
+// L'histoire : chaque chapitre s'ouvre quand la population du bunker atteint n
+export const CHAPITRES = [
+  { n: 1, titre: 'Le dernier abri', texte: ['La Grande Tempête a vidé les villes. Dans ton bunker, il ne reste que toi, un lit, un poêle et une vieille sonnette.', 'Et si quelqu’un sonnait ? À plusieurs, une petite humanité pourrait renaître ici.'] },
+  { n: 3, titre: 'On n’est plus seul', texte: ['Il y a du pain, des voix et une deuxième tasse sur la table.', 'La nouvelle va circuler : ici, on ouvre la porte.'] },
+  { n: 6, titre: 'La lumière qui attire', texte: ['Humaines, elfes, aliennes : toutes ont vu ta lampe de très loin.', 'Chacune apporte un savoir que le monde avait failli perdre.'] },
+  { n: 10, titre: 'Un vrai foyer', texte: ['Le soir, on mange ensemble. On parle d’avenir pour la première fois depuis longtemps.', 'Des familles peuvent grandir ici, en sécurité.'] },
+  { n: 16, titre: 'Les voix de la radio', texte: ['D’autres abris répondent. Vous n’étiez pas les derniers.', 'Un jour, ceux qui auront grandi ici pourront partir les aider.'] },
+  { n: 25, titre: 'Le village sous la terre', texte: ['On ne dit plus « le bunker », on dit « chez nous ».', 'Il y a une école, des fêtes et des disputes pour la dernière part de gâteau.'] },
+  { n: 40, titre: 'La graine', texte: ['Là-haut, quelqu’un a trouvé une pousse verte dans le sable.', 'La terre commence à guérir. Vous aussi.'] },
+  { n: 60, titre: 'Une petite humanité', texte: ['Tu étais seul avec une sonnette. Aujourd’hui, tout un peuple te dit bonjour le matin.', 'La porte reste ouverte. Il y a encore de la place.'] },
+];
+
+export const PHRASES_EQUIPE = ['À plusieurs, ça va deux fois plus vite !', 'Passe-moi ça, je m’en occupe.', 'On forme une bonne équipe, non ?', 'Tu me montres comment tu fais ?', 'Pause thé dans dix minutes, tout le monde.', 'Avec toi, même le travail est amusant.'];
+
 // Objectifs : v = valeur actuelle, but = valeur à atteindre
 const hab = g => g.salles.filter(s => s && s.p.metier !== 'heros').length;
 const meres = g => g.salles.filter(s => s?.p.famille), enfants = g => meres(g).reduce((n, s) => n + s.p.famille.enfants.length, 0);
@@ -147,6 +161,7 @@ export const OBJECTIFS = [
   { t: 'Fonde une famille', v: g => meres(g).length, but: 1, etoiles: 3 },
   { t: 'Accueille un premier enfant', v: enfants, but: 1, etoiles: 3 },
   { t: 'Accueille 12 habitantes', v: hab, but: 12, etoiles: 4 },
+  { t: 'Forme une équipe de 3 dans une salle', v: g => Math.max(...g.salles.map(s => s ? 1 + g.salles.filter(x => x?.va === s.p.id).length : 0)), but: 3, etoiles: 3 },
 ];
 export function objectif(g) { // après la liste, les objectifs continuent sans fin
   if (g.obj < OBJECTIFS.length) return OBJECTIFS[g.obj];
