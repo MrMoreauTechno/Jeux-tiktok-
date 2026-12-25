@@ -1,11 +1,11 @@
 // Images peintes : salles et personnages. Ce qui n'a pas encore d'image garde le dessin vectoriel.
-// En préparation : visible seulement avec #peint dans l'adresse, tant que toutes les salles ne sont pas peintes.
-const ACTIF = location.hash.includes('peint');
+const VERSION = new URL(import.meta.url).search; // le « ?v= » de index.html : un navigateur ne garde jamais une ancienne image
 const SALLES = ['heros', 'agricultrice', 'boulangere', 'mineuse', 'puisatiere'];
 export const PERSONNAGES = {
-  'agricultrice-1': { metier: 'agricultrice', sp: 'humaine' }, 'boulangere-1': { metier: 'boulangere', sp: 'renarde' },
-  'puisatiere-1': { metier: 'puisatiere', sp: 'elfe' }, 'eleveuse-1': { metier: 'eleveuse', sp: 'humaine' }, 'mecano-1': { metier: 'mecano', sp: 'humaine' },
-  'herboriste-1': { metier: 'herboriste', sp: 'alienne' }, 'cuisiniere-1': { metier: 'cuisiniere', sp: 'humaine' }, 'electricienne-1': { metier: 'electricienne', sp: 'chatte' },
+  'agricultrice-1': { metier: 'agricultrice', sp: 'humaine', L: { peau: '#8a5a3c', poil: '#2a2226', oeil: '#6b4226', marque: '#d8982a' } }, 'boulangere-1': { metier: 'boulangere', sp: 'renarde', L: { peau: '#f6d3b8', poil: '#e2632f', oeil: '#a8662a', marque: '#f0e2a0' } },
+  'mineuse-1': { metier: 'mineuse', sp: 'louve', L: { peau: '#f3cba6', poil: '#a9aebf', oeil: '#d0982a', marque: '#f2b632' } },
+  'puisatiere-1': { metier: 'puisatiere', sp: 'elfe', L: { peau: '#ffe2cc', poil: '#e8c65a', oeil: '#8a6a3a', marque: '#4a78c0' } }, 'eleveuse-1': { metier: 'eleveuse', sp: 'humaine', L: { peau: '#d8a078', poil: '#6a4028', oeil: '#6b4226', marque: '#b84a44' } }, 'mecano-1': { metier: 'mecano', sp: 'humaine', L: { peau: '#f3cba6', poil: '#26302e', oeil: '#6b4a32', marque: '#e8742a' } },
+  'herboriste-1': { metier: 'herboriste', sp: 'alienne', L: { peau: '#9fe3a8', poil: '#f07fa8', oeil: '#d0982a', marque: '#6a8a4a' } }, 'cuisiniere-1': { metier: 'cuisiniere', sp: 'humaine', L: { peau: '#7a4a2e', poil: '#241c20', oeil: '#5a3822', marque: '#c04a58' } }, 'electricienne-1': { metier: 'electricienne', sp: 'chatte', L: { peau: '#f8dcc8', poil: '#a8a6ae', oeil: '#8a6a3a', marque: '#e8b832' } },
 };
 
 /* Objets peints réutilisables, posés par-dessus n'importe quelle salle à chaque palier (niveaux 5, 10 et 20).
@@ -23,13 +23,29 @@ const PALIERS_PROPRES = { // salles qui ont déjà ces objets
 };
 const cache = new Map();
 function charge(url) { // renvoie l'image une fois prête, sinon null
-  let i = cache.get(url); if (!i) { cache.set(url, i = new Image()); i.decoding = 'async'; i.src = url; }
+  let i = cache.get(url); if (!i) { cache.set(url, i = new Image()); i.decoding = 'async'; i.src = url + VERSION; }
   return i.complete && i.naturalWidth ? i : null;
 }
-export const salleP = m => ACTIF && SALLES.includes(m) ? charge(`img/salle-${m}.webp`) : null;
-const objet = n => charge(`img/o-${n}.webp`);
+export const salleP = m => SALLES.includes(m) ? charge(`img/salle-${m}.webp`) : null;
+export const objet = n => charge(`img/o-${n}.webp`);
 export function ameliorations(m, rang) { // liste à dessiner, ou null tant que les images arrivent
   const l = (PALIERS_PROPRES[m] || PALIERS).slice(0, rang).flat().map(([n, x, y, h]) => ({ n, im: objet(n), x, y, h }));
   return l.every(o => o.im) ? l : null;
 }
-export const persoP = L => ACTIF && L.peint && PERSONNAGES[L.peint] ? charge(`img/p-${L.peint}.webp`) : null;
+export const persoP = L => L.peint && PERSONNAGES[L.peint] ? charge(`img/p-${L.peint}.webp`) : null;
+export const matiere = n => charge(`img/m-${n}.webp`);
+export function busteP(L, pret) { // image du buste, ou null en attendant : pret() est appelé à son arrivée
+  if (!L.peint || !PERSONNAGES[L.peint]) return null;
+  const url = `img/b-${L.peint}.webp`, im = charge(url); if (!im) cache.get(url).addEventListener('load', pret, { once: true });
+  return im;
+}
+export function precharge() { SALLES.forEach(salleP); matiere('roche'); matiere('beton'); for (const p in PERSONNAGES) charge(`img/p-${p}.webp`); for (const o of ['lampe', 'caisse', 'tonneau']) objet(o); }
+/* Une habitante peinte est unique dans le bunker : la suivante du même métier garde le dessin, pour ne jamais croiser sa jumelle. */
+export function peinteLibre(g, metier) {
+  const prises = new Set(g.salles.map(s => s?.p.L.peint));
+  return Object.keys(PERSONNAGES).find(k => PERSONNAGES[k].metier === metier && !prises.has(k));
+}
+export function adopte(g) { // anciennes parties : une habitante du même métier et de la même espèce prend son image
+  for (const s of g.salles) if (s && !s.p.L.peint) { const k = peinteLibre(g, s.p.metier); if (k && PERSONNAGES[k].sp === s.p.L.sp) s.p.L = { ...s.p.L, ...PERSONNAGES[k].L, taille: 1, largeur: 1, peint: k }; }
+  return g;
+}

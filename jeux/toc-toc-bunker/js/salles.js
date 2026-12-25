@@ -1,6 +1,6 @@
 // Décor des salles, 330 x 200, dessiné une fois puis gardé en image. Le mur du fond est en retrait pour donner de la profondeur.
 import { mix } from './perso.js';
-import { ameliorations } from './peintures.js';
+import { ameliorations, matiere } from './peintures.js';
 export const RW = 330, RH = 200, SOL = 184;
 const N = '#241630', S = 156; // S : bas du mur du fond
 let c;
@@ -50,16 +50,23 @@ const DECORS = {
 
 const cache = new Map();
 export function salle(metier, niveau, echelle, peinture) { // image de la salle, gardée tant qu'elle sert
-  const rang = [5, 10, 20].filter(n => niveau >= n).length, objets = peinture && ameliorations(metier, rang), cle = metier + rang + '@' + echelle + (peinture ? objets ? 'p' : 'a' : '');
+  const rang = [5, 10, 20].filter(n => niveau >= n).length, objets = peinture && ameliorations(metier, rang), beton = matiere('beton'), cle = metier + rang + '@' + echelle + (peinture ? objets ? 'p' : 'a' : beton ? 'b' : '');
   let t = cache.get(cle); if (t) { cache.delete(cle); cache.set(cle, t); return t; }
   t = document.createElement('canvas'); t.width = RW * echelle; t.height = RH * echelle;
   c = t.getContext('2d'); c.scale(echelle, echelle); c.lineJoin = c.lineCap = 'round';
   if (peinture) {
     c.drawImage(peinture, 0, 0, RW, RH);
     for (const { n, im, x, y, h } of objets || []) { const l = h * im.width / im.height; if (n === 'lampe') halo(x, y - h / 2, 70, '#ffb45a', .5); else ombre(x, l * .55, y - 1); c.drawImage(im, x - l / 2, y - h, l, h); if (n === 'poele') halo(x, y - h * .22, 60, '#ff8a3a', .5); }
-  } else { fond(metier); rangs(rang); }
+  } else { fond(metier); rangs(rang); ambiance(beton); }
   cache.set(cle, t); if (cache.size > 30) { const k = cache.keys().next().value; cache.get(k).width = 0; cache.delete(k); }
   return t;
+}
+function ambiance(beton) { // rapproche les salles dessinées des salles peintes : béton, coins froids, lumière chaude
+  c.save();
+  if (beton) { c.globalCompositeOperation = 'hard-light'; c.globalAlpha = .55; c.drawImage(beton, 0, 0, RW, RH); c.globalAlpha = 1; }
+  c.globalCompositeOperation = 'multiply'; let g = c.createRadialGradient(RW / 2, 84, 20, RW / 2, 96, 205); g.addColorStop(0, '#f2dcc0'); g.addColorStop(.45, '#a99fae'); g.addColorStop(1, '#333c58'); c.fillStyle = g; c.fillRect(0, 0, RW, RH);
+  c.globalCompositeOperation = 'soft-light'; g = c.createRadialGradient(RW / 2, 50, 5, RW / 2, 70, 150); g.addColorStop(0, 'rgba(255,190,100,.85)'); g.addColorStop(1, 'rgba(255,170,80,0)'); c.fillStyle = g; c.fillRect(0, 0, RW, RH);
+  c.restore();
 }
 function fond(metier) {
   const [mur, sol, meubles] = DECORS[metier];
