@@ -129,7 +129,7 @@ export const PHRASES_ENFANT = ['Regarde, j’ai fait un dessin du bunker !', 'On
 // L'histoire : chaque chapitre s'ouvre quand la population du bunker atteint n
 export const CHAPITRES = [
   { n: 1, titre: 'Le dernier abri', texte: ['La Grande Tempête a vidé les villes. Dans ton bunker, il ne reste que toi, un lit, un poêle et une vieille sonnette.', 'Et si quelqu’un sonnait ? À plusieurs, une petite humanité pourrait renaître ici.'] },
-  { n: 3, titre: 'On n’est plus seul', texte: ['Il y a du pain, des voix et une deuxième tasse sur la table.', 'La nouvelle va circuler : ici, on ouvre la porte.'] },
+  { n: 3, titre: 'On n’est plus seul', texte: ['Il y a du pain, des voix et une deuxième tasse sur la table.', 'Sous le bunker coule une source étrange. Depuis que tu en bois, tu ne vieillis plus. Celles qui te rejoignent non plus.'] },
   { n: 6, titre: 'La lumière qui attire', texte: ['Humaines, elfes, aliennes : toutes ont vu ta lampe de très loin.', 'Chacune apporte un savoir que le monde avait failli perdre.'] },
   { n: 10, titre: 'Un vrai foyer', texte: ['Le soir, on mange ensemble. On parle d’avenir pour la première fois depuis longtemps.', 'Des familles peuvent grandir ici, en sécurité.'] },
   { n: 16, titre: 'Les voix de la radio', texte: ['D’autres abris répondent. Vous n’étiez pas les derniers.', 'Un jour, ceux qui auront grandi ici pourront partir les aider.'] },
@@ -137,6 +137,9 @@ export const CHAPITRES = [
   { n: 40, titre: 'La graine', texte: ['Là-haut, quelqu’un a trouvé une pousse verte dans le sable.', 'La terre commence à guérir. Vous aussi.'] },
   { n: 60, titre: 'Une petite humanité', texte: ['Tu étais seul avec une sonnette. Aujourd’hui, tout un peuple te dit bonjour le matin.', 'La porte reste ouverte. Il y a encore de la place.'] },
 ];
+
+// Reconnaissance : dites à partir de 2 cœurs de confiance
+export const MERCIS = ['Tu m’as ouvert quand tout le monde fermait. Je ne l’oublierai pas.', 'Merci d’avoir allumé cette lampe là-haut. Elle m’a guidée.', 'Ce qu’on reconstruit ici, on le reconstruit ensemble.', 'Je t’ai gardé une part bien chaude.', 'Grâce à toi, je refais des projets.', 'Tu as sauvé bien plus que nos vies : l’envie de recommencer.', 'Repose-toi un peu. Ce soir, c’est nous qui veillons.'];
 
 export const PHRASES_EQUIPE = ['À plusieurs, ça va deux fois plus vite !', 'Passe-moi ça, je m’en occupe.', 'On forme une bonne équipe, non ?', 'Tu me montres comment tu fais ?', 'Pause thé dans dix minutes, tout le monde.', 'Avec toi, même le travail est amusant.'];
 
