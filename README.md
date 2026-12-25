@@ -5,6 +5,7 @@ Une page d'accueil pour choisir un jeu, sur téléphone ou ordinateur. Site stat
 ## Jeux
 
 - [Pétrole Rush](jeux/petrole-rush/README.md)
+- [Lune Nickel](jeux/lune-nickel/README.md)
 
 ## Mise en ligne
 
