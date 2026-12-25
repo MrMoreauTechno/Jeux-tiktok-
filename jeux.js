@@ -24,4 +24,14 @@ const JEUX = [
       return !partie || partie.time < 5 ? '' : partie.done ? `${partie.done} secteur${partie.done > 1 ? 's' : ''} propre${partie.done > 1 ? 's' : ''}` : 'Partie en cours';
     },
   },
+  {
+    dossier: 'toc-toc-bunker',
+    nom: 'Toc Toc Bunker',
+    texte: 'On sonne : ouvre, et agrandis ton bunker salle par salle.',
+    decrit: 'Un bunker vu en coupe, avec sa serre et son fournil, et devant, trois habitantes souriantes en tenue de travail',
+    progres() {
+      const partie = JSON.parse(localStorage.getItem('toc-toc-bunker-1'));
+      return partie && partie.t > 5 ? `Jour ${partie.jour}` : '';
+    },
+  },
 ];
