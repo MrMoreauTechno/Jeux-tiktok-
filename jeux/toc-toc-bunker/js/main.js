@@ -5,6 +5,7 @@ import { creeScene, court } from './scene.js';
 import { dessine, mix } from './perso.js';
 import { ICONES, image } from './icones.js';
 import { busteP, precharge } from './peintures.js';
+import * as M from './mods.js';
 import * as A from './audio.js';
 
 const $ = id => document.getElementById(id), ic = n => ICONES[n];
@@ -23,6 +24,8 @@ function portrait(L, enfant) { // buste dessiné une fois par personnage
   let t = portraits.get(L); if (t) return t;
   t = document.createElement('canvas'); t.width = 420; t.height = 540; const c = t.getContext('2d'), k = L.homme ? '#6f8fb0' : L.marque, G = c.createLinearGradient(0, 0, 0, 540);
   G.addColorStop(0, mix(k, '#2b1d3a', .35)); G.addColorStop(1, mix(k, '#ffffff', .45)); c.fillStyle = G; c.fillRect(0, 0, 420, 540); c.fillStyle = '#ffffff26'; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(210, 250); c.arc(210, 250, 520, i * .698, i * .698 + .3); c.fill(); }
+  const mod = M.modDe(L);
+  if (mod) { const h = Math.min(mod.height, mod.height * .42 + mod.width * .1), e = 436 / h; c.drawImage(mod, 0, 0, mod.width, h, 210 - mod.width * e / 2, 104, mod.width * e, 436); portraits.set(L, t); return t; }
   if (L.peint) { const im = busteP(L, () => { portraits.delete(L); portraitPret(L); }); if (im) { const h = 560, l = h * im.width / im.height; c.drawImage(im, 210 - l / 2, 104, l, h); } portraits.set(L, t); return t; }
   if (enfant) { c.translate(210, 1150); c.scale(1.62, 1.62); } else { c.translate(210, 1115); c.scale(1.47, 1.47); }
   dessine(c, L, { buste: true }); portraits.set(L, t); if (portraits.size > 60) portraits.delete(portraits.keys().next().value); return t;
@@ -76,7 +79,11 @@ const FEUILLES = {
     return ['Carnet', `<div class="bloc"><h3>Chapitre ${Math.max(1, g.chapitre)} : ${ch.titre}</h3><p class="doux">Ta petite humanité : ${pluriel(pop, 'personne')}.${suite ? ` Prochain chapitre à ${suite.n}.` : ''}</p>${suite ? `<div class="jauge"><i style="width:${pop / suite.n * 100}%"></i></div>` : ''}</div><h3 class="titre">Duos de salles ${g.combos.length}/${COMBOS.length}</h3><p class="doux">Deux salles face à face sur le même étage peuvent former un duo : +50 % pour les deux.</p><div class="album">${COMBOS.map(([a, b, nom]) => g.combos.includes(nom) ? `<div><b>${nom}</b>${METIERS[a].salle} + ${METIERS[b].salle}</div>` : `<div class="non"><b>?</b>${possede.has(a) && possede.has(b) ? METIERS[a].salle + ' + …' : 'À découvrir'}</div>`).join('')}</div>${fam ? `<h3 class="titre">Bonus de famille</h3>${fam}` : ''}<h3 class="titre">Peuples rencontrés ${g.especes.length}/${Object.keys(ESPECES).length}</h3><div class="album">${Object.entries(ESPECES).map(([k, e]) => g.especes.includes(k) ? `<div><b>${e.nom}</b><span style="color:${mix(RARETES[e.rarete].couleur, '#2b1d3a', .4)}">${RARETES[e.rarete].nom}</span></div>` : `<div class="non"><b>?</b>${RARETES[e.rarete].nom}</div>`).join('')}</div>`];
   },
   menu() {
-    return ['Menu', `<div class="pile">${bouton('sons', options.sons ? 'Sons : oui' : 'Sons : non', true, 'clair large')}${bouton('musique', options.musique ? 'Musique : oui' : 'Musique : non', true, 'clair large')}<a class="bouton clair large" href="../../index.html">Retour aux jeux</a>${efface ? `<div class="bloc"><h3>Tout effacer ?</h3><p class="doux">Ton bunker et ses ${pluriel(J.habitantes(g).length, 'habitante')} disparaîtront pour de bon.</p><div class="duo" style="margin-top:9px">${bouton('garder', 'Garder', true, 'clair')}${bouton('effacer2', 'Effacer')}</div></div>` : bouton('effacer', 'Recommencer à zéro', true, 'clair large')}<p class="doux">La partie se sauvegarde toute seule sur cet appareil.</p></div>`];
+    return ['Menu', `<div class="pile">${bouton('sons', options.sons ? 'Sons : oui' : 'Sons : non', true, 'clair large')}${bouton('musique', options.musique ? 'Musique : oui' : 'Musique : non', true, 'clair large')}${M.POSSIBLE ? bouton('mods', 'Mods : changer les personnages', true, 'clair large') : ''}<a class="bouton clair large" href="../../index.html">Retour aux jeux</a>${efface ? `<div class="bloc"><h3>Tout effacer ?</h3><p class="doux">Ton bunker et ses ${pluriel(J.habitantes(g).length, 'habitante')} disparaîtront pour de bon.</p><div class="duo" style="margin-top:9px">${bouton('garder', 'Garder', true, 'clair')}${bouton('effacer2', 'Effacer')}</div></div>` : bouton('effacer', 'Recommencer à zéro', true, 'clair large')}<p class="doux">La partie se sauvegarde toute seule sur cet appareil.</p></div>`];
+  },
+  mods() {
+    const rang = (cle, nom, note) => `<div class="rang"><div><b>${nom}</b><div class="doux">${M.aMod(cle) ? 'Ton image' : note}</div></div>${M.aMod(cle) ? bouton('modOte:' + cle, 'Remettre', true, 'clair') : ''}${bouton('modMet:' + cle, 'Choisir')}</div>`;
+    return ['Mods', `<div class="pile"><div class="bloc"><p>Mets tes propres images à la place des personnages.</p><p class="doux">PNG à fond transparent, un seul personnage debout, de face et en entier. Idéal : 460 × 920 pixels. Tes images restent sur cet ordinateur.</p><div style="margin-top:9px">${bouton('modModele', 'Télécharger le modèle', true, 'clair large')}</div></div>${feuille.erreur ? `<p role="alert" style="color:var(--rouge);font-weight:700">${feuille.erreur}</p>` : ''}<div>${rang('heros', 'L’homme', 'Image du jeu')}${rang(M.TOUTES, 'Toutes les femmes', 'Images du jeu')}${Object.keys(METIERS).filter(m => m !== 'heros').map(m => rang(m, maj(METIERS[m].nom), M.aMod(M.TOUTES) ? 'Comme toutes les femmes' : 'Image du jeu')).join('')}</div>${M.nombre() ? bouton('modTout', 'Remettre toutes les images du jeu', true, 'clair large') : ''}${bouton('menu', 'Retour', true, 'clair large')}</div>`];
   },
   absence() {
     const r = feuille.r, h = Math.floor(r.duree / 3600), m = Math.floor(r.duree % 3600 / 60);
@@ -159,10 +166,20 @@ const ACTIONS = {
   jeter(id) { J.jeter(g, +id); }, vendre(p) { if (J.vendre(g, p, Math.floor(Math.floor(g.stock[p] || 0) / 2))) A.joue('sous'); },
   plan(n) { if (J.acheterPlan(g, n)) { A.joue('bienvenue'); sauve(); } else A.joue('non'); },
   sons() { options.sons = !options.sons; garde(); }, musique() { options.musique = !options.musique; garde(); },
+  mods() { if (M.POSSIBLE) ouvrir('mods'); }, menu() { ouvrir('menu'); },
+  modMet(cle) {
+    const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/png'; f.id = 'fichierMod'; f.hidden = true; document.body.append(f);
+    f.oncancel = () => f.remove();
+    f.onchange = async () => { const e = f.files[0] ? await M.importe(cle, f.files[0]).catch(() => 'Cette image ne s’ouvre pas.') : ''; f.remove(); apresMod(e); if (!e) { A.joue('bienvenue'); info('Ton image est en place', 'etoile'); } else A.joue('non'); };
+    f.click();
+  },
+  modOte(cle) { M.enleve(cle).then(() => apresMod()); }, modTout() { M.enleveTout().then(() => apresMod()); },
+  modModele() { M.modele().then(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'modele-toc-toc-bunker.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }); },
   effacer() { efface = 1; }, garder() { efface = 0; }, effacer2() { g = J.nouvelle(); scene.vider(); portraits.clear(); fermer(); sauve(); scene.vise(150); info('Un nouveau bunker commence'); },
   but() { const o = J.reclamer(g); if (o) { A.joue('sous'); info(`Bravo ! ${o.prix ? '+' + o.prix + ' boulons' : '+' + pluriel(o.etoiles, 'étoile')}`, o.prix ? 'boulon' : 'etoile'); maz(); sauve(); } else A.joue('clic'); },
   even() { const e = g.evenement; if (e?.type === 'tempete') { const i = e.cibles.find(k => g.salles[k]?.panne); if (i !== undefined) scene.viseSalle(i); } else scene.vise(-60); fermer(); },
 };
+function apresMod(erreur = '') { portraits.clear(); if (feuille?.nom === 'mods') { feuille.erreur = erreur; peint(); } }
 function oriente(k, role) { const e = g.salles[feuille.i].p.famille.enfants[k]; if (J.orienter(g, feuille.i, k, role)) { portraits.delete(e.L); A.joue('bienvenue'); info(role === 'metier' ? `${e.nom} apprend le métier` : `${e.nom} part aider un autre abri et enverra des colis`, 'etoile'); sauve(); } }
 function confiance(p, r) { A.joue('coeur'); scene.joie(p.id); if (r.monte) { message = CONFIDENCES[r.niveau - 2]({ ...p, nomMetier: METIERS[p.metier].nom }); info(r.niveau === 3 ? `${p.nom} dépose maintenant sa production toute seule` : `${p.nom} te fait plus confiance : +10 %`, 'coeur'); A.joue('bienvenue'); sauve(); } }
 function garde() { A.regle(options); try { localStorage.setItem('toc-toc-bunker-options', JSON.stringify(options)); } catch {} }
@@ -231,3 +248,4 @@ scene.taille(); maz(); mesure(); document.fonts?.ready.then(mesure); requestAnim
 if (location.hash.startsWith('#test')) window.TTB = { J, scene, get g() { return g; }, set g(v) { g = v; }, maz, action, agit, raconte };
 
 precharge();
+M.chargeMods().then(oui => { if (oui) apresMod(); });
