@@ -257,3 +257,8 @@ export function makeKiosk() { // quai de vente des anciennes matières
   const p = [part(bx(2.6, 1.1, 1.8), '#d9713a', [0, 0.55, 0]), part(bx(2.8, 0.16, 2), '#ffe2a6', [0, 1.16, 0]), part(cyl(0.1, 0.1, 1.5, 6), '#b2562a', [-1.2, 1.9, -0.8]), part(cyl(0.1, 0.1, 1.5, 6), '#b2562a', [1.2, 1.9, -0.8]), part(cyl(0.1, 0.1, 1.5, 6), '#b2562a', [-1.2, 1.9, 0.8]), part(cyl(0.1, 0.1, 1.5, 6), '#b2562a', [1.2, 1.9, 0.8])];
   for (let i = 0; i < 6; i++) p.push(part(bx(0.5, 0.14, 2.3), i % 2 ? '#ffffff' : '#36a544', [-1.25 + i * 0.5, 2.7, 0], [0.12, 0, 0])); return solid(p);
 }
+
+export function makeBraces() { // renforts en acier devant le barrage
+  const p = []; for (let i = 0; i < 6; i++) { const z = -6 + i * 2.4; p.push(part(bx(0.26, 2.05, 0.3), '#5f7690', [0, 1.02, z]), part(bx(0.34, 0.14, 0.4), '#ffc93c', [0, 2.08, z])); }
+  for (const y of [0.55, 1.45]) p.push(part(bx(0.16, 0.2, 13.4), '#8fa6bd', [0.05, y, 0])); return solid(p);
+}
