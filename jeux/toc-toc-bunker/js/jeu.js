@@ -9,7 +9,7 @@ const hasard = (a, b) => a + Math.random() * (b - a), entier = (a, b) => Math.fl
 function pondere(liste, poids) { let r = Math.random() * liste.reduce((s, x) => s + poids(x), 0); for (const x of liste) if ((r -= poids(x)) < 0) return x; return liste[liste.length - 1]; }
 
 export function nouvelle() {
-  const heros = { id: 1, metier: 'heros', nom: 'Toi', age: 34, rarete: 0, confiance: 0, L: { homme: true, sp: 'humaine', peau: '#f3cba6', peau2: '#f3cba6', poil: '#5a3a26', poil2: '#5a3a26', oeil: '#4a90d0', marque: '#ffffff', tenue: 'heros' } };
+  const heros = { id: 1, metier: 'heros', nom: 'Toi', age: 34, rarete: 0, confiance: 0, L: { homme: true, sp: 'humaine', peau: '#f3cba6', peau2: '#f3cba6', poil: '#5a3a26', poil2: '#5a3a26', oeil: '#4a90d0', marque: '#ffffff', tenue: 'heros', peint: 'heros-1' } };
   return {
     v: VERSION, t: 0, jour: 1, heure: 20, boulons: 25, etoiles: 0, stock: { eau: 10, ble: 0 }, id: 1, cid: 0,
     salles: [salle(heros)], // une case creusée sans habitante vaut null
@@ -78,12 +78,12 @@ export function visiteuse(g, metierVoulu) {
   const n = habitantes(g).length, chance = 1 + cumul(g, 'chance') + .5 * plan(g, 'sonnette');
   const nb = m => g.salles.filter(s => s && s.p.metier === m).length;
   const possibles = Object.keys(METIERS).filter(m => m !== 'heros' && METIERS[m].palier <= n);
-  const metier = metierVoulu || pondere(possibles, m => 1 / (1 + 6 * nb(m) ** 2) * (g.metiers.includes(m) ? 1 : 3) * (peinteLibre(g, m) ? 4 : 1));
+  const metier = metierVoulu || pondere(possibles, m => 1 / (1 + 6 * nb(m) ** 2) * (g.metiers.includes(m) ? 1 : 3) * (peinteLibre(g, m) ? 8 : 1));
   const peinte = peinteLibre(g, metier), P = PERSONNAGES[peinte];
   const rarete = P ? ESPECES[P.sp].rarete : n < 2 ? 0 : RARETES.indexOf(pondere(RARETES, r => r.poids * (r === RARETES[0] ? 1 : chance)));
   const sp = P ? P.sp : pondere(Object.keys(ESPECES).filter(e => ESPECES[e].rarete <= rarete), e => ESPECES[e].poids * (g.especes.includes(e) ? 1 : 2) * (1 + ESPECES[e].rarete));
   const E = ESPECES[sp], poil = un(E.poils), marques = ['#5fd0ff', '#ff9ec4', '#ffd34d', '#7ee0a0', '#c79bff', '#ff8a5c'];
-  const age = P && E.rarete === 0 ? entier(30, 44) : entier(...E.ages), marque = un(marques), pris = new Set(g.salles.filter(Boolean).map(s => s.p.nom));
+  const age = P?.age ? P.age : P && E.rarete === 0 ? entier(30, 44) : entier(...E.ages), marque = un(marques), pris = new Set(g.salles.filter(Boolean).map(s => s.p.nom));
   const suites = ['l’Ancienne', 'du Nord', 'des Dunes', 'la Rousse', 'du Matin', 'Belle-Étoile', 'des Brumes', 'du Rivage', 'la Douce', 'des Collines', 'du Grand Pont', 'la Vaillante', 'des Neiges', 'du Verger'].flatMap(x => E.noms.map(y => `${y} ${x}`)).filter(x => !pris.has(x));
   const noms = E.noms.filter(x => !pris.has(x));
   const L = {
