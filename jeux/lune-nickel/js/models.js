@@ -37,19 +37,19 @@ export class Batch { // lot d'objets identiques dessinés en une fois
 }
 // ----- brosses --------------------------------------------------------------
 function bristles(w, d, h, c1, c2, nx, nz, y = 0) { const p = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = (i + 0.5) / nx - 0.5, z = (j + 0.5) / nz - 0.5; p.push(part(cy(w / nx * 0.36, w / nx * 0.56, h, 5), (i + j) % 2 ? c1 : c2, [x * w * 0.94, y + h / 2, z * d * 0.88], [z * -0.35, 0, x * 0.3])); } return p; }
-function roller(w, r, c1, c2) { // rouleau de poils en spirale
+export function roller(w, r, c1, c2) { // rouleau de poils en spirale
   const g = new T.CylinderGeometry(r, r, w, 30, Math.max(8, Math.round(w * 3))), p = g.attributes.position, a = new Float32Array(p.count * 3), A = new T.Color(c1), B = new T.Color(c2);
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = Math.atan2(z, x) * 3 + y * 2.2, s = Math.sin(t), q = 1 + s * 0.09; p.setXYZ(i, x * q, y, z * q); A.clone().lerp(B, s * 0.5 + 0.5).toArray(a, i * 3); }
   g.computeVertexNormals(); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.rotateZ(H); const m = new T.Mesh(g, mats.main); m.castShadow = true; m.position.y = r; return m;
 }
-const wheel = (r, w, c = WH) => [part(tor(r * 0.76, r * 0.25, 9, 22), DK, [0, 0, 0], [0, H, 0], [1, 1, w / r / 0.5]), part(cy(r * 0.56, r * 0.56, w * 0.8, 16), c, [0, 0, 0], [0, 0, H]), part(cy(r * 0.18, r * 0.18, w * 1.05, 8), CO, [0, 0, 0], [0, 0, H])];
+export const wheel = (r, w, c = WH) => [part(tor(r * 0.76, r * 0.25, 9, 22), DK, [0, 0, 0], [0, H, 0], [1, 1, w / r / 0.5]), part(cy(r * 0.56, r * 0.56, w * 0.8, 16), c, [0, 0, 0], [0, 0, H]), part(cy(r * 0.18, r * 0.18, w * 1.05, 8), CO, [0, 0, 0], [0, 0, H])];
 // Chaque outil : g (posé dans le repère du joueur), spin (ce qui tourne), hands (où vont les mains)
 const TINT = [['#ff5a48', '#2fd9b0', '#f4f5fa'], ['#8a5cff', '#ffd34d', '#f4f5fa'], ['#ff9d1f', '#39c6ff', '#fff4dc'], ['#18b98f', '#ff6fb5', '#f0fff9'], ['#2f6bff', '#ff8a1f', '#e9f0ff'], ['#ffd34d', '#ff4a3d', '#2b2f47'], ['#ff5fa8', '#8dff5a', '#fff0f7'], ['#39d5ff', '#c86bff', '#1d2036'], ['#e8c14a', '#7fffe0', '#4a1f6e']];
-function tint(g, k) { // autres couleurs pour les objets créés par règles
+export function tint(g, k) { // autres couleurs pour les objets créés par règles
   const from = [CO, MI, WH].map(c => new T.Color(c)), to = TINT[k % TINT.length].map(c => new T.Color(c)); g.traverse(o => { const a = o.geometry?.attributes.color; if (!a) return; for (let i = 0; i < a.count; i++) for (let n = 0; n < 3; n++) if (Math.abs(a.getX(i) - from[n].r) + Math.abs(a.getY(i) - from[n].g) + Math.abs(a.getZ(i) - from[n].b) < 0.01) { a.setXYZ(i, to[n].r, to[n].g, to[n].b); break; } });
 }
 // w : largeur par rapport au modèle d'origine, pal : jeu de couleurs
-export const NATIVE = { 5: 4.8, 7: 8.4, 8: 13, 10: 5.6, 11: 12, 12: 13.5 };
+export const NATIVE = { 5: 4.8, 7: 8.4, 8: 13, 10: 5.6, 11: 12, 12: 13.5, 13: 32, 14: 32, 15: 32 };
 export function makeTool(i, w, pal = 0) {
   const g = new T.Group(), spin = [], z = [1.45, 1.35, 1.5, 1.9, 1.9, 1.8, -2.3, 3.1, 8.2, 1.7, 2.6, 0, 0.6][i], add = (m, x = 0, y = 0, zz = 0) => { m.position.set(x, y + (m.position.y || 0), zz); g.add(m); return m; };
   const head = new T.Group(); g.add(head);

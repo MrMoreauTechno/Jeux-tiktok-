@@ -2,9 +2,11 @@ import * as T from '../lib/three.module.min.js';
 import * as M from './models.js';
 import * as A from './audio.js';
 import * as E from './eco.js';
-import { Ground, sky, PAD, sectorOf, curve } from './world.js';
+import { Ground, sky, PAD, sectorOf, curve, bend } from './world.js';
 import { lootGeo, light, makeStation, puck, drone } from './choses.js';
 import { makeFleet } from './flotte.js';
+import { makeAutos } from './autos.js';
+import { makeGiant, harvester, turbine, satellite } from './geants.js';
 import { Post } from './rendu.js';
 
 // ===== Moteur ===============================================================
@@ -25,13 +27,13 @@ const KEY = 'lune-nickel-1', SOL = 'lune-nickel-sol-1', GFX = 'lune-nickel-gfx';
 let S = E.newGame(), wiped = false, moved = 0;
 try { const o = JSON.parse(localStorage.getItem(KEY)), d = JSON.parse(localStorage.getItem(SOL));
   if (o?.v === 3) S = { ...S, ...o }; else if (o) { S = E.upgradeSave(o); moved = 1; }
-  if (o?.v > 1 && d?.v === 2) ground.unpack(d);
+  if (o?.v > 1 && d?.v >= 2) ground.unpack(d);
   if (o?.v === 1) { // très ancienne partie en zones séparées : la même surface devient des secteurs déjà propres autour de la base
     let m2 = 0; for (let k = 0; k < o.k; k++) m2 += Math.PI * Math.min(56, 20 + 6 * k) ** 2; let n = Math.round(m2 / E.SEC ** 2);
     for (let d2 = 0; n > 0; d2++) for (const [x, z] of E.ringOf(d2)) if (n-- > 0) ground.finish(x, z);
   }
 } catch (e) { console.warn('sauvegarde illisible', e); }
-S.best = clamp(S.best | 0, 0, E.OBJ.length - 1); S.tool = clamp(S.tool | 0, 0, S.best); if (!E.OBJ[S.tool].w) S.tool = 0; ground.best = S.best; S.done = ground.done.size; S.crowns = 0; while (E.ringOf(S.crowns + 1).every(([x, z]) => ground.isDone(x, z))) S.crowns++;
+S.best = clamp(S.best | 0, 0, E.OBJ.length - 1); S.tool = clamp(S.tool | 0, 0, S.best); if (!E.OBJ[S.tool].w) S.tool = 0; ground.best = S.best; S.done = ground.done.size; S.crowns = 0; while (ground.ringDone(S.crowns + 1)) S.crowns++;
 function save(soil = true) {
   if (wiped) return; try {
     S.seen = Date.now(); if (state === 'play') { S.px = P.x; S.pz = P.z; } localStorage.setItem(KEY, JSON.stringify({ ...S, docks: fleet.save(), belt: S.belt + items.reduce((a, i) => a + i.v, 0), money: S.money + ships.reduce((a, s) => a + s.n * E.value(S), 0) }));
@@ -51,21 +53,22 @@ const relayB = new M.Batch(scene, M.relayGeo(), 90), relayG = new M.Batch(scene,
 
 // ===== Joueur ===============================================================
 const astro = M.makeAstro(), P = { x: 0, z: 4.2, y: 0, vy: 0, a: 0, v: 0, air: false, ph: 0, lean: 0 }, view = { yaw: 0, pitch: innerWidth > innerHeight ? 0.25 : 0.36, dist: 7, near: 0, zoom: 1 }, input = { x: 0, y: 0, touch: false };
-const rig = new T.Group(); rig.rotation.order = 'YXZ'; scene.add(rig); rig.add(astro.g); let tool = null, toolW = 0, fp = false;
+const rig = new T.Group(); rig.rotation.order = 'YXZ'; scene.add(rig); rig.add(astro.g); let tool = null, toolW = 0, fp = false, gz = 0; // gz : largeur du véhicule géant en secteurs, 0 sinon
+const makeAny = (m, w, pal) => (m > 12 ? makeGiant : M.makeTool)(m, w, pal), rad = () => (E.OBJ[S.tool].r || 0.45) * (gz ? toolW : 1);
 function equip() {
-  const o = E.OBJ[S.tool], w = (o.pal ? o.w / M.NATIVE[o.m] : 1) * (1 + 0.06 * E.lv(S, 'poils')); if (tool && tool.i === S.tool && toolW === w) return; if (tool) { rig.remove(tool.g); tool.g.traverse(o => o.geometry?.dispose()); }
-  tool = M.makeTool(o.m, w, o.pal); tool.i = S.tool; toolW = w; rig.add(tool.g); S.bag = Math.min(S.bag, E.bagCap(S)); setView();
+  const o = E.OBJ[S.tool], w = (o.size || o.pal ? o.w / M.NATIVE[o.m] : 1) * E.wide(S, o); if (tool && tool.i === S.tool && toolW === w) return; if (tool) { rig.remove(tool.g); tool.g.traverse(o => o.geometry?.dispose()); }
+  const was = gz; tool = makeAny(o.m, w, o.pal); tool.i = S.tool; toolW = w; gz = o.size ? w : 0; tip.set = 0; if (was !== gz && cur) { opened.clear(); look(true); } rig.add(tool.g); S.bag = Math.min(S.bag, E.bagCap(S)); setView();
 }
-const big = () => (toolIs(7) || toolIs(8) ? toolW : 1), toolIs = m => E.OBJ[S.tool].m === m; // un camion ou un Titan agrandi pousse son rouleau plus loin
+const big = () => (toolIs(7) || toolIs(8) || gz ? toolW : 1), toolIs = m => E.OBJ[S.tool].m === m; // un camion ou un Titan agrandi pousse son rouleau plus loin
 function setView() { const t = E.OBJ[S.tool]; fp = G.fp && !t.ride; astro.g.visible = t.m !== 7 && t.m !== 8; astro.g.traverse(o => { if (o.isMesh) { o.userData.m ??= o.material; o.material = fp ? M.mats.ghost : o.userData.m; } }); }
 
 // ===== Effets ===============================================================
-const clods = []; let maxClods = 220;
+const clods = []; let maxClods = 220; const mouth = () => P.y + (E.OBJ[S.tool].fly ? (P.fly || 0) * (toolIs(11) || gz ? toolW : 1) * 0.85 : 0.35 + gz * 2);
 function clod(x, y, z, vx, vy, vz, s, to = 0, life = rnd(0.35, 0.8)) { if (clods.length < maxClods) clods.push({ x, y, z, vx, vy, vz, s, to, t: life, a: rnd(6), r: rnd(-9, 9) }); }
 function stepClods(dt) {
   for (let i = clods.length; i--;) { const c = clods[i]; c.t -= dt; c.a += c.r * dt;
     if (c.t < 0 && c.to >= 0) { // aspirée vers l'outil (0) ou le collecteur (1)
-      const tx = c.to ? shopAt.x : tip.x, ty = c.to ? shopAt.y : P.y + 0.35, tz = c.to ? shopAt.z : tip.z, dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, d = Math.hypot(dx, dy, dz), v = (c.to ? 9 : 6 + P.v) - c.t * 14; if (d < v * dt + 0.15) { clods[i] = clods[clods.length - 1]; clods.pop(); continue; }
+      const tx = c.to ? shopAt.x : tip.x, ty = c.to ? shopAt.y : mouth(), tz = c.to ? shopAt.z : tip.z, dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, d = Math.hypot(dx, dy, dz), v = (c.to ? 9 : (6 + P.v) * (1 + gz)) - c.t * 14 * (1 + gz * 2); if (d < v * dt + 0.15) { clods[i] = clods[clods.length - 1]; clods.pop(); continue; }
       c.vx = dx / d * v; c.vy = dy / d * v + (c.to ? d * 0.7 : 0); c.vz = dz / d * v; if (!c.to) c.s = Math.max(0.03, c.s - dt * 0.05);
     } else { if (c.t < 0) { clods[i] = clods[clods.length - 1]; clods.pop(); continue; } c.vy -= 5.5 * dt; const g = ground.height(c.x, c.z) + c.s * 0.5; if (c.y < g && c.vy < 0) { c.y = g; c.vy *= -0.35; c.vx *= 0.7; c.vz *= 0.7; } }
     c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
@@ -146,38 +149,53 @@ function look(force, drop) {
   const sx = sectorOf(P.x), sz = sectorOf(P.z); if (!force && cur && cur[0] === sx && cur[1] === sz) return; cur = [sx, sz]; dirty = true; const was = around.loot; around = { rocks: [], loot: [], wrecks: [], relays: [] }; rocks.begin();
   for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) {
     const x = sx + i, z = sz + j, t = ground.things(x, z), m = Math.max(Math.abs(i), Math.abs(j)), g = ground.got(x, z);
-    if (t.wreck && !(g >> 15 & 1)) around.wrecks.push({ ...t.wreck, sx: x, sz: z, d: t.d, y: ground.height(t.wreck.x, t.wreck.z) });
-    if (m <= 4 && (x || z) && ground.isDone(x, z)) around.relays.push({ x: x * E.SEC, z: z * E.SEC, y: ground.height(x * E.SEC, z * E.SEC), k: 1 });
-    if (m > 2) continue;
+    if (t.wreck && !(g >> 15 & 1) && !ground.empty(x, z)) around.wrecks.push({ ...t.wreck, sx: x, sz: z, d: t.d, y: ground.height(t.wreck.x, t.wreck.z) });
+    if (gz < 3 && m <= 4 && (x || z) && ground.isDone(x, z)) around.relays.push({ x: x * E.SEC, z: z * E.SEC, y: ground.height(x * E.SEC, z * E.SEC), k: 1 });
+    if (m > 2 || gz > 2.2) continue;
     for (const o of t.rocks) { rocks.add(mat(o.x, ground.height(o.x, o.z) + o.r * 0.25 - 0.15, o.z, o.a, o.r)); if (m < 2) around.rocks.push(o); }
-    if (m <= (Q.lr || 2)) loadLoot(x, z, g, t, drop);
+    if (!gz && m <= (Q.lr || 2)) loadLoot(x, z, g, t, drop);
   }
+  if (gz) loadBig(sx, sz, drop);
   for (const o of was) if (o.res) { const q = around.loot.find(l => l.sx === o.sx && l.sz === o.sz && l.n === o.n); if (q) q.res = 0; } lootDirty = 1;
   rocks.end(); E.look(P.x, P.z, col3); dustC.setRGB(col3[0] ** 2, col3[1] ** 2, col3[2] ** 2, T.LinearSRGBColorSpace); clodMat.color.copy(dustC).multiplyScalar(1.15); rockMat.color.copy(dustC).multiplyScalar(0.92);
 }
 // ----- butin : des objets de plus en plus lourds -----
 const lootB = {}, suck = [], HEAVY = new T.Color(0.3, 0.3, 0.42), LIGHT = new T.Color(1, 1, 1); const lootAt = { x: 1e9, z: 0 }; let lootDirty = 1, comboN = 0, comboT = 0, bumpT = 0;
 const lootSize = w => (0.72 + 0.08 * Math.min(S.best, 22)) * clamp((w / E.cap(S)) ** 0.26, 0.42, 1.45);
+// Vu d'un véhicule géant : moins d'objets, mais bien plus gros. Chacun compte pour tout le butin de son bloc de secteurs.
+const bigGot = new Set(), blockOf = () => (gz < 5 ? 1 : gz < 10 ? 2 : 4);
+function loadBig(sx, sz, drop) {
+  const b = blockOf(), R = Math.ceil((gz * 1.7 + 2) / b), n = clamp(Math.round((Q.lr > 1 ? 290 : 150) / (2 * R + 1) ** 2), 1, 6), c = E.cap(S), X = Math.floor(sx / b), Z = Math.floor(sz / b);
+  for (let j = Z - R; j <= Z + R; j++) for (let i = X - R; i <= X + R; i++) {
+    if (gz >= 3) { const x = i * b, z = j * b; if ((x || z) && ground.isDone(x, z)) around.relays.push({ x: x * E.SEC, z: z * E.SEC, y: ground.height(x * E.SEC, z * E.SEC), k: 1, s: b * 1.6 }); }
+    for (let q = 0; q < n; q++) {
+      const h = s => E.hash(i * 7 + q, j, 400 + S.best * 4 + s), x = (i * b - 0.5 + h(0) * b) * E.SEC, z = (j * b - 0.5 + h(1) * b) * E.SEC, id = `${S.best},${b},${n},${i},${j},${q}`; if (bigGot.has(id) || ground.isDone(sectorOf(x), sectorOf(z)) || Math.hypot(x, z) < 14) continue;
+      const w = c * (0.25 + 0.75 * h(2)); around.loot.push({ x, z, y: ground.height(x, z), w, W: 7.8 * w * b * b / n, i: E.lootAt(w), a: h(3) * 6.28, n: id, sx: sectorOf(x), sz: sectorOf(z), s: lootSize(w) * (0.9 + gz * 0.8), k: drop ? -Math.random() * 0.8 : 1, big: id });
+    }
+  }
+}
 function loadLoot(sx, sz, got, t, drop) {
+  if (ground.empty(sx, sz)) return;
   const L = ground.level(sx, sz), fresh = drop && L === S.best; E.lootOf(sx, sz, L).forEach(([x, z, w, i, a], n) => {
     if (got >> (16 + n) & 1 || Math.hypot(x, z) < 9 || t.rocks.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 0.5) || Math.hypot(x - sx * E.SEC, z - sz * E.SEC) < 2.4) return;
     around.loot.push({ x, z, y: ground.height(x, z), w, i, a, n, sx, sz, s: lootSize(w), k: fresh ? -Math.random() * 0.8 : 1 }); });
 }
 function grab(o, to) { // ramasse un objet : il s'envole vers l'outil ou le drone
-  if (o.got || !around.loot.includes(o)) return; o.got = 1; ground.take(o.sx, o.sz, 16 + o.n); S.mass += o.w; S.loot++; const v = sell(o.w), c = E.LOOT[o.i]; comboN = comboT > 0 ? comboN + 1 : 0; comboT = 1.4; S.tuto |= 64;
-  suck.push({ o, t: 0, to }); if (suck.length > 60) suck.shift(); if (Math.hypot(o.x - P.x, o.z - P.z) < 40) { pop(`${c.n} +${E.fmt(v)}`, o.x, o.y + 1 + o.s, o.z, o.w > E.cap(S) * 0.5 ? '#ffd34d' : '#7ff5dc'); A.play('gem', comboN); for (let i = 0; i < 5; i++) puff(o.x, o.y + 0.4, o.z, rnd(-2, 2), rnd(1, 4), rnd(-2, 2), 0.12, rnd(0.4, 0.8), CONF[i % 5], 1); } around.loot.splice(around.loot.indexOf(o), 1); lootDirty = 1;
+  if (o.got || !around.loot.includes(o)) return; o.got = 1; if (o.big) bigGot.add(o.big); else ground.take(o.sx, o.sz, 16 + o.n); S.mass += o.W || o.w; S.loot++; const v = sell(o.W || o.w), c = E.LOOT[o.i]; comboN = comboT > 0 ? comboN + 1 : 0; comboT = 1.4; S.tuto |= 64;
+  suck.push({ o, t: 0, to }); if (suck.length > 60) suck.shift(); if (Math.hypot(o.x - P.x, o.z - P.z) < 40 + gz * 40) { pop(`${c.n} +${E.fmt(v)}`, o.x, o.y + 1 + o.s, o.z, o.w > E.cap(S) * 0.5 ? '#ffd34d' : '#7ff5dc'); A.play('gem', comboN); for (let i = 0; i < 5; i++) puff(o.x, o.y + 0.4, o.z, rnd(-2, 2), rnd(1, 4), rnd(-2, 2), 0.12, rnd(0.4, 0.8), CONF[i % 5], 1); } around.loot.splice(around.loot.indexOf(o), 1); lootDirty = 1;
 }
 function stepLoot(dt) { comboT -= dt; bumpT -= dt; for (const o of around.loot) if (o.k < 1) { o.k = Math.min(1, o.k + dt * 1.5); lootDirty = 1; if (o.k === 1 && Math.hypot(o.x - P.x, o.z - P.z) < 30) puff(o.x, o.y + 0.2, o.z, 0, 0.5, 0, 1.4, 0.5, dustC, 0.25); } for (let i = suck.length; i--;) if ((suck[i].t += dt * 2.8) >= 1) suck.splice(i, 1); }
+const hypSuck = o => Math.min(4 + gz * 8, Math.hypot(o.x - tip.x, o.z - tip.z) * 0.3); // l'objet tourne en montant vers la soucoupe
 function drawLoot() {
   if (!lootDirty && !suck.length && Math.hypot(P.x - lootAt.x, P.z - lootAt.z) < 6) return; lootDirty = 0; lootAt.x = P.x; lootAt.z = P.z; for (const k in lootB) for (const b of lootB[k]) b?.begin(); const c0 = E.cap(S);
   const put = (i, m, c, near) => { // seuls les objets proches ont une ombre
      const k = E.LOOT[i].g; if (!lootB[k]) { const [a, b] = lootGeo(k); lootB[k] = [a && new M.Batch(scene, a, 200, true, M.mats.main, true), a && new M.Batch(scene, light(a), 380, false, M.mats.main, true), b && new M.Batch(scene, b, 200, false, M.mats.glow, true), b && new M.Batch(scene, light(b), 380, false, M.mats.glow, true)]; for (const q of lootB[k]) q?.begin(); } lootB[k][near ? 0 : 1]?.add(m, c); lootB[k][near ? 2 : 3]?.add(m, c); };
   for (const o of around.loot) { const k = Math.max(0, o.k); if (o.k < 0) continue; const d = Math.hypot(o.x - P.x, o.z - P.z); put(o.i, mat(o.x, o.y - curve(d) - o.s * 0.04 + (1 - k * k) * 26, o.z, o.a + (1 - k) * 6, o.s), o.w > c0 ? HEAVY : LIGHT, d < 26 + o.s * 3); }
-  for (const { o, t, to } of suck) { const e = t * t, x = to ? to.x : tip.x, z = to ? to.z : tip.z, y = to ? to.y - 0.6 : P.y + 0.6 + (E.OBJ[S.tool].fly ? 0.6 : 0); put(o.i, mat(lerp(o.x, x, e), lerp(o.y, y, e) + Math.sin(t * Math.PI) * (0.6 + o.s * 0.6), lerp(o.z, z, e), o.a + t * 9, o.s * (1 - e * 0.85), t * 5), LIGHT, true); }
+  for (const { o, t, to } of suck) { const e = t * t, x = to ? to.x : tip.x, z = to ? to.z : tip.z, y = to ? to.y - 0.6 : mouth(), sp = to || !E.OBJ[S.tool].fly ? 0 : Math.sin(t * Math.PI) * hypSuck(o); put(o.i, mat(lerp(o.x, x, e) + Math.cos(t * 9) * sp, lerp(o.y, y, e) + Math.sin(t * Math.PI) * (0.6 + o.s * 0.6), lerp(o.z, z, e) + Math.sin(t * 9) * sp, o.a + t * 9, o.s * (1 - e * 0.85), t * 5), LIGHT, true); }
   for (const k in lootB) for (const b of lootB[k]) b?.end(); lootDirty = suck.length;
 }
 function levelUp() { // nouvel objet : tout le butin des secteurs intacts est remplacé par du plus lourd, qui tombe du ciel
-  ground.best = S.best; const o = E.OBJ[S.best]; equip(); addBots(); look(true, true); for (const l of around.loot) l.s = lootSize(l.w); banner(o.n, `Tu soulèves maintenant ${E.kg(E.cap(S))}`); if (o.kind === 'robot') hint('Éloigne-toi de la base et appuie sur « Poser un robot »', 6);
+  ground.best = S.best; const o = E.OBJ[S.best]; equip(); addBots(); look(true, true); for (const l of around.loot) if (!l.big) l.s = lootSize(l.w); if (o.size) S.giant = 1; banner(o.n, `Tu soulèves maintenant ${E.kg(E.cap(S))}`); if (o.kind === 'robot') hint('Éloigne-toi de la base et appuie sur « Poser un robot »', 6);
 }
 // Point de vente le plus proche : la base, ou le relais d'un secteur propre
 function nearestShop(x, z) { let b = { x: 0, z: 0, y: 2 }, bd = Math.hypot(x, z); const sx = sectorOf(x), sz = sectorOf(z); for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if ((sx + i || sz + j) && ground.isDone(sx + i, sz + j)) { const a = (sx + i) * E.SEC, c = (sz + j) * E.SEC, d = Math.hypot(a - x, c - z); if (d < bd) { bd = d; b = { x: a, z: c, y: ground.height(a, c) + 1.4 }; } } return b; }
@@ -196,15 +214,30 @@ function stepWaves(dt) {
   }
 }
 function finish({ s, near }) {
+  if (ground.isDone(s.sx, s.sz)) return; // un véhicule géant est passé entre-temps
   const d = Math.max(Math.abs(s.sx), Math.abs(s.sz)), b = E.sectorBonus(S, d); ground.finish(s.sx, s.sz); S.done++; earn(b); let t = 'Secteur nickel !', u = `+${E.fmt(b)}${d ? '. Tu peux maintenant vendre ici' : ''}`, crown = 0;
-  while (E.ringOf(S.crowns + 1).every(([x, z]) => ground.isDone(x, z))) { S.crowns++; const c = E.crownBonus(S, S.crowns); earn(c); crown = 1; t = `Couronne ${S.crowns} terminée !`; u = `+${E.fmt(c)}, et tout rapporte ${Math.round((E.CROWN - 1) * 100)}\u00a0% de plus pour toujours`; }
+  while (ground.ringDone(S.crowns + 1)) { S.crowns++; const c = E.crownBonus(S, S.crowns); earn(c); crown = 1; t = `Couronne ${S.crowns} terminée !`; u = `+${E.fmt(c)}, et tout rapporte ${Math.round(E.crownGain(S.crowns - 1) * 100)}\u00a0% de plus pour toujours`; }
   if (near || crown) { banner(t, u); A.play('buy'); const y = P.y + 2; for (let i = 0; i < (crown ? 150 : 60); i++) puff(P.x + rnd(-3, 3), y, P.z + rnd(-3, 3), rnd(-3, 3), rnd(3, 8), rnd(-3, 3), 0.16, rnd(1.4, 2.6), CONF[i % 5], 1); }
   look(true); const r = around.relays.find(o => o.x === s.sx * E.SEC && o.z === s.sz * E.SEC); if (r) r.k = 0.01; save();
 }
+// Un véhicule géant finit plusieurs secteurs par seconde : on les valide par paquets, sans onde ni sauvegarde à chaque fois
+const opened = new Set(); let openT = 0, packN = 0, packV = 0, packT = 0;
+function checkBig(dt) {
+  if ((packT -= dt) < 0) { packT = 0.8; if (packN) { pop(`${packN} secteur${packN > 1 ? 's' : ''} nickel +${E.fmt(packV)}`, P.x + Math.sin(P.a) * 8 * gz, P.y + 6 + 9 * gz, P.z + Math.cos(P.a) * 8 * gz, '#ffffff'); A.play('wave', 0, 2.2); packN = packV = 0; } }
+  if (!opened.size || (openT -= dt) > 0) return; openT = 0.15; const L = [], fx = Math.sin(P.a), fz = Math.cos(P.a);
+  for (const s of opened) { const p = 1 - s.left / s.total, b = (s.sx * E.SEC - tip.x) * fx + (s.sz * E.SEC - tip.z) * fz; if (p >= 0.96 || (p >= 0.5 && (b < -22 || Math.hypot(s.sx * E.SEC - P.x, s.sz * E.SEC - P.z) > (gz + 2) * 32))) L.push(s); else if (Math.hypot(s.sx * E.SEC - P.x, s.sz * E.SEC - P.z) > (gz + 3) * 40) opened.delete(s); }
+  const b = blockOf(); for (const s of L) {
+    opened.delete(s); if (s.end || ground.isDone(s.sx, s.sz)) continue; s.end = 1; const d = Math.max(Math.abs(s.sx), Math.abs(s.sz)), rest = s.left / 16320, g = rest * s.rich * E.dustG(S), w = ground.things(s.sx, s.sz).wreck; S.area += rest; S.mass += g; let v = sell(g) + E.sectorBonus(S, d); earn(E.sectorBonus(S, d));
+    if (w && !(ground.got(s.sx, s.sz) >> 15 & 1)) { S.wrecks++; const q = E.wreckBonus(S, d); earn(q); v += q; around.wrecks = around.wrecks.filter(o => o.sx !== s.sx || o.sz !== s.sz); }
+    ground.finish(s.sx, s.sz); ground.wipe(s.sx, s.sz); S.done++; packN++; packV += v; if (gz < 3 || (s.sx % b === 0 && s.sz % b === 0)) around.relays.push({ x: s.sx * E.SEC, z: s.sz * E.SEC, y: ground.height(s.sx * E.SEC, s.sz * E.SEC), k: 0.01, s: gz < 3 ? 1 : b * 1.6 });
+  }
+  if (L.length) { A.play('gem', Math.min(14, packN), 0.09); dirty = true; crowned(); }
+}
+function crowned() { let c = 0, n = 0; const k0 = E.crownMul(S); while (ground.ringDone(S.crowns + 1)) { S.crowns++; const v = E.crownBonus(S, S.crowns); earn(v); c += v; n++; } if (n) { banner(`Couronne ${S.crowns} terminée !`, `+${E.fmt(c)}, et tout rapporte ${Math.max(1, Math.round((E.crownMul(S) / k0 - 1) * 100))}\u00a0% de plus pour toujours`); A.play('buy'); } }
 let banT = 0; function banner(t, u) { $('b1').textContent = t; $('b2').textContent = u; $('ban').classList.add('on'); banT = 3.6; }
 const boxes = [{ x: (M.BELT.x0 + M.BELT.x1) / 2 + 0.3, z: M.BELT.z, w: (M.BELT.x1 - M.BELT.x0) / 2 + 0.9, d: 0.95, belt: 1 }], posts = [{ x: 0, z: 0, r: 1.6 }, { x: 3.7, z: -2.7, r: 0.7 }, { x: 2.7, z: -3.6, r: 0.6 }, { x: 4.6, z: -1.8, r: 0.6 }, { x: -3.9, z: -2.6, r: 0.9 }, { x: -4.6, z: 2.3, r: 1.2 }];
 function collide(r) {
-  if (E.OBJ[S.tool].fly) return; // les engins volants passent au-dessus de tout
+  if (E.OBJ[S.tool].fly || gz) return; // les engins volants et les géants passent au-dessus de tout
   const solids = [...posts, ...around.rocks]; for (const o of around.relays) if (Math.abs(o.x - P.x) < 9 && Math.abs(o.z - P.z) < 9) solids.push({ x: o.x, z: o.z, r: 0.95 });
   for (const o of solids) { const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz), m = o.r + r; if (d < m && P.y - ground.height(o.x, o.z) < 2) { P.x = o.x + dx / (d || 1) * m; P.z = o.z + dz / (d || 1) * m; } }
   for (const b of boxes) { if (b.belt && !belt.visible) continue; const dx = P.x - b.x, dz = P.z - b.z, w = b.w + r - Math.abs(dx), h = b.d + r - Math.abs(dz); if (w > 0 && h > 0) { if (w < h) P.x += Math.sign(dx || 1) * w; else P.z += Math.sign(dz || 1) * h; } }
@@ -213,13 +246,13 @@ const room = () => E.bagCap(S) - S.bag;
 function jump() { if (state !== 'play' || P.air) return; P.air = true; P.fuel = 0.7 * E.lv(S, 'jet'); P.vy = 5.4; A.play('jump'); S.tuto |= 4; }
 function step(dt) {
   if (state === 'play') { S.time += dt; movePlayer(dt); ground.follow(P.x, P.z); look(); }
-  if (state !== 'title') { stepLoot(dt); fleet.step(dt); stepBots(dt); stepBelt(dt); checkSectors(); stepWaves(dt); }
+  if (state !== 'title') { stepLoot(dt); fleet.step(dt); autos.step(dt); if (gz) checkBig(dt); stepBots(dt); stepBelt(dt); checkSectors(); stepWaves(dt); }
   stepClods(dt); stepPuffs(dt);
   beam.cd = Math.max(0, beam.cd - dt); if (beam.t > 0) { beam.t -= dt; const k = clamp(beam.t / 1.3, 0, 1); beamM.visible = beamCap.visible = beam.t > 0; beamM.scale.set(0.2 + Math.sin(k * Math.PI) * 0.8, 1, 0.2 + Math.sin(k * Math.PI) * 0.8); beamCap.position.set(beam.x, beam.y + 1.8 + (1 - k) ** 3 * 34, beam.z); beamCap.rotation.y += dt * 6; }
 }
 let depN = 0, gemN = 0, sweepAmt = 0, hot = 0;
 function movePlayer(dt) {
-  const t = E.OBJ[S.tool], top = E.speed(S), r = t.r || 0.45; let mag = Math.min(1, Math.hypot(input.x, input.y)); if (mag < 0.08) mag = 0;
+  const t = E.OBJ[S.tool], top = E.speed(S), r = rad(); let mag = Math.min(1, Math.hypot(input.x, input.y)); if (mag < 0.08) mag = 0;
   if (input.touch && !locked && mag && input.y > -0.5) view.yaw -= input.x * (fp ? 1.7 : 1.25) * dt;
   const fx = Math.sin(view.yaw), fz = Math.cos(view.yaw), mx = input.x * -fz + input.y * fx, mz = input.x * fx + input.y * fz, want = mag ? Math.atan2(mx, mz) : P.a;
   P.v = lerp(P.v, mag * top * (P.air && !t.ride ? 1.15 : 1), 1 - Math.exp(-dt * (t.ride ? 2.6 : 9)));
@@ -230,32 +263,48 @@ function movePlayer(dt) {
   if (P.air && input.jump && P.fuel > 0 && P.vy < 2.5) { // jetpack
     P.fuel -= dt; P.vy = Math.min(P.vy + 13 * dt, 3.4); P.v = lerp(P.v, mag * Math.max(top * 1.5, 9), 1 - Math.exp(-dt * 4)); A.play('jet', 0, 0.09); for (const s of [-0.2, 0.2]) puff(P.x - Math.sin(P.a) * 0.4 + Math.cos(P.a) * s, P.y + 0.8, P.z - Math.cos(P.a) * 0.4 - Math.sin(P.a) * s, rnd(-0.4, 0.4), -4, rnd(-0.4, 0.4), 0.45, 0.4, CONF[Math.random() < 0.5 ? 0 : 2], 0.5);
   }
-  const gy = Math.hypot(P.x, P.z) < 5.9 ? 0.11 : ground.floor(P.x, P.z);
-  if (P.air) { P.vy -= 5.6 * dt; P.y += P.vy * dt; if (P.y <= gy && P.vy < 0) { P.y = gy; P.air = false; land(); } } else P.y = lerp(P.y, gy, 1 - Math.exp(-dt * 18));
+  if (gz) follow(dt); const gy = gz ? P.ty : Math.hypot(P.x, P.z) < 5.9 ? 0.11 : ground.floor(P.x, P.z);
+  if (P.air) { P.vy -= 5.6 * dt; P.y += P.vy * dt; if (P.y <= gy && P.vy < 0) { P.y = gy; P.air = false; land(); } } else P.y = lerp(P.y, gy, 1 - Math.exp(-dt * (gz ? 3 : 18)));
   // la brosse
-  const reach = t.reach * big(), bx = P.x + Math.sin(P.a) * reach, bz = P.z + Math.cos(P.a) * reach, hw = E.width(S) / 2, hd = t.m === 11 ? 2.6 : t.m === 8 ? 0.7 : 0.36; sweepAmt *= Math.exp(-dt * 9);
+  const reach = t.reach * big(), bx = P.x + Math.sin(P.a) * reach, bz = P.z + Math.cos(P.a) * reach, hw = E.width(S) / 2, hd = gz ? (t.fly ? hw * 0.3 : 1.2 + gz * 0.6) : t.m === 11 ? 2.6 : t.m === 8 ? 0.7 : 0.36, work = !P.air || t.fly; sweepAmt *= Math.exp(-dt * 9);
   if (!tip.set) { tip.x = bx; tip.z = bz; tip.a = P.a; tip.set = 1; }
-  if (!P.air && room() > 0) {
+  if (vac.cd > 0) vac.cd -= dt; if (vac.t > 0) stepVac(dt, hw);
+  if (work && room() > 0) {
     const dA = Math.atan2(Math.sin(P.a - tip.a), Math.cos(P.a - tip.a)), dist = Math.hypot(bx - tip.x, bz - tip.z), n = Math.min(24, Math.ceil(Math.max(dist, Math.abs(dA) * hw * 0.8) / hd)) || 1; let got = 0;
-    for (let i = 1; i <= n && got < room(); i++) { const k = i / n, a = tip.a + dA * k; got += ground.sweep(lerp(tip.x, bx, k), lerp(tip.z, bz, k), Math.sin(a), Math.cos(a), hw, hd, take, room() - got); }
+    for (let i = 1; i <= n && got < room(); i++) { const k = i / n, a = tip.a + dA * k; got += hw > 5 ? ground.mow(lerp(tip.x, bx, k), lerp(tip.z, bz, k), Math.sin(a), Math.cos(a), hw, hd, take) : ground.sweep(lerp(tip.x, bx, k), lerp(tip.z, bz, k), Math.sin(a), Math.cos(a), hw, hd, take, room() - got); }
     if (got) {
-      S.bag = Math.min(E.bagCap(S), S.bag + got); S.area += got; dirty = true; sweepAmt = Math.min(1, sweepAmt + got / (hw * 2 * top * dt + 0.001) * 0.4); S.tuto |= 1; const sx = Math.sin(P.a), sz = Math.cos(P.a), back = reach < 0 ? -1 : 1, nC = Math.min(9, got * (hw < 1 ? 26 : 9) + Math.random());
-      for (let i = 1; i < nC; i++) { const u = rnd(-hw, hw), x = bx + sz * u + sx * hd * back, z = bz - sx * u + sz * hd * back, v = P.v * rnd(0.7, 1.5) * back + rnd(0.6); clod(x, ground.height(x, z) + 0.06, z, sx * v + rnd(-0.7, 0.7), rnd(0.7, 2.1 + hw * 0.25), sz * v + rnd(-0.7, 0.7), rnd(0.05, 0.11) * (fp ? 0.6 : 1 + hw * 0.16)); }
-      if (Math.random() < 0.35 + hw * 0.1) { const u = rnd(-hw, hw), x = bx + sz * u, z = bz - sx * u; puff(x, ground.height(x, z) + 0.2, z, sx * P.v * 0.4, rnd(0.3, 0.8), sz * P.v * 0.4, 0.7 + hw * 0.35, rnd(0.5, 0.9), dustC, 0.2); }
+      S.bag = Math.min(E.bagCap(S), S.bag + got); S.area += got; dirty = true; sweepAmt = Math.min(1, sweepAmt + got / (hw * 2 * top * dt + 0.001) * 0.4); S.tuto |= 1; const sx = Math.sin(P.a), sz = Math.cos(P.a), back = reach < 0 ? -1 : 1, nC = Math.min(9, got * (hw < 1 ? 26 : 9) + Math.random()), hv = 1 + gz * 0.5;
+      for (let i = 1; i < nC; i++) { const u = rnd(-hw, hw), x = bx + sz * u + sx * hd * back, z = bz - sx * u + sz * hd * back, v = P.v * rnd(0.7, 1.5) * back + rnd(0.6); clod(x, ground.height(x, z) + 0.06, z, sx * v + rnd(-0.7, 0.7) * hv, rnd(0.7, 2.1 + Math.min(hw, 40) * 0.25) * (gz ? 1.4 : 1), sz * v + rnd(-0.7, 0.7) * hv, rnd(0.05, 0.11) * (fp ? 0.6 : 1 + hw * 0.16), 0, rnd(0.35, 0.8) * (gz ? 1.6 : 1)); }
+      if (Math.random() < 0.35 + hw * 0.1) { const u = rnd(-hw, hw), x = bx + sz * u, z = bz - sx * u; puff(x, ground.height(x, z) + 0.2, z, sx * P.v * 0.4, rnd(0.3, 0.8) * hv, sz * P.v * 0.4, 0.7 + Math.min(hw * 0.35, 4 + hw * 0.16), rnd(0.5, 0.9), dustC, 0.2); }
       hot += got; if (hot > hw * 1.6) { hot = 0; A.play('tick', Math.floor(S.bag / E.bagCap(S) * 14), 0.05); }
       if (room() <= 0.001) { S.bag = E.bagCap(S); A.play('full'); }
     }
   }
-  tip.x = bx; tip.z = bz; tip.a = P.a; A.sweep(P.air ? 0 : clamp(P.v / top, 0, 1) * (0.25 + sweepAmt), clamp(S.tool / 10, 0, 1), P.ph * 5);
-  const mg = E.magnet(E.lv(S, 'aimant')) + r, cap = E.cap(S), wide = hw + 0.35, deep = hd + 0.5; for (let i = around.loot.length; i--;) { const o = around.loot[i]; if (o.k < 1) continue; const dx = o.x - bx, dz = o.z - bz, px = o.x - P.x, pz = o.z - P.z; if (Math.abs(dx) + Math.abs(dz) > wide + deep + 6 && Math.abs(px) + Math.abs(pz) > mg * 1.5) continue;
-    const u = Math.abs(dx * Math.cos(P.a) - dz * Math.sin(P.a)), v = Math.abs(dx * Math.sin(P.a) + dz * Math.cos(P.a)), on = (u < wide && v < deep && !P.air) || Math.hypot(px, pz) < r + 0.3 + o.s * 0.4; if (o.w <= cap) { if (on || Math.hypot(px, pz) < mg) grab(o); } else if (on && bumpT <= 0) { bumpT = 1.6; pop(`${E.LOOT[o.i].n} : ${E.kg(o.w)}, trop lourd`, o.x, o.y + 1 + o.s, o.z, '#ff9c90'); A.play('no'); } }
-  for (const w of around.wrecks) if (!w.got && Math.hypot(w.x - P.x, w.z - P.z) < 2.3 + r) { w.got = 1; ground.take(w.sx, w.sz, 15); S.wrecks++; const b = E.wreckBonus(S, w.d); earn(b); banner(['Vieux satellite récupéré', 'Rover perdu retrouvé', 'Capsule abandonnée ouverte'][w.kind], `+${E.fmt(b)}`); A.play('buy'); for (let i = 0; i < 40; i++) puff(w.x, w.y + 1, w.z, rnd(-3, 3), rnd(2, 6), rnd(-3, 3), 0.15, rnd(0.8, 1.8), CONF[2], 1); }
+  tip.x = bx; tip.z = bz; tip.a = P.a; A.sweep(!work ? 0 : clamp(P.v / top, 0, 1) * (0.25 + sweepAmt), clamp(S.tool / 10, 0, 1), P.ph * 5);
+  const mg = E.magnet(E.lv(S, 'aimant')) + r, cap = E.cap(S), wide = hw + 0.35 + gz * 2, deep = hd + 0.5 + P.v * dt + gz * 2, disc = t.m === 11 || t.m === 14 ? hw * 1.12 : 0; for (let i = around.loot.length; i--;) { const o = around.loot[i]; if (o.k < 1) continue; const dx = o.x - bx, dz = o.z - bz, px = o.x - P.x, pz = o.z - P.z; if (Math.abs(dx) + Math.abs(dz) > wide + deep + 6 && Math.abs(px) + Math.abs(pz) > mg * 1.5) continue;
+    const u = Math.abs(dx * Math.cos(P.a) - dz * Math.sin(P.a)), v = Math.abs(dx * Math.sin(P.a) + dz * Math.cos(P.a)), q = Math.hypot(px, pz), on = (u < wide && v < deep && work) || q < disc || (!gz && q < r + 0.3 + o.s * 0.4); if (o.w <= cap) { if (on || Math.hypot(px, pz) < mg) grab(o); } else if (on && bumpT <= 0) { bumpT = 1.6; if (!gz) pop(`${E.LOOT[o.i].n} : ${E.kg(o.w)}, trop lourd`, o.x, o.y + 1 + o.s, o.z, '#ff9c90'); A.play('no'); } }
+  for (const w of around.wrecks) if (!w.got && Math.hypot(w.x - P.x, w.z - P.z) < 2.3 + r) { w.got = 1; ground.take(w.sx, w.sz, 15); S.wrecks++; const b = E.wreckBonus(S, w.d); earn(b); if (gz) pop(`Épave +${E.fmt(b)}`, w.x, w.y + 4 + gz * 6, w.z, '#ffd34d'); else banner(['Vieux satellite récupéré', 'Rover perdu retrouvé', 'Capsule abandonnée ouverte'][w.kind], `+${E.fmt(b)}`); A.play('buy'); for (let i = 0; i < 40; i++) puff(w.x, w.y + 1, w.z, rnd(-3, 3), rnd(2, 6), rnd(-3, 3), 0.15, rnd(0.8, 1.8), CONF[2], 1); }
   // vendre : au collecteur, ou avec le rayon
   const home = Math.hypot(P.x, P.z) < 3.4 + r, rel = home ? null : around.relays.find(o => Math.hypot(o.x - P.x, o.z - P.z) < 2.9 + r), near = home || !!rel; if (home) Object.assign(shopAt, { x: 0, y: 2, z: 0 }); else if (rel) Object.assign(shopAt, { x: rel.x, y: rel.y + 1.3, z: rel.z });
   if (near && S.bag > 0) { const n = Math.min(S.bag, E.bagCap(S) * dt * 1.1 + 2 * dt), q = S.bagV * n / S.bag; S.bag -= n; S.bagV -= q; if (S.bag < 0.01) S.bag = S.bagV = 0; depV += sell(q); S.tuto |= 2; for (let i = 0; i < 2; i++) clod(P.x + rnd(-0.4, 0.4), P.y + 1.1, P.z + rnd(-0.4, 0.4), rnd(-1, 1), rnd(2, 4), rnd(-1, 1), rnd(0.07, 0.15), 1, 0.12); A.play('cash', depN++, 0.07); if ((depT -= dt) <= 0 || !S.bag) { pop('+' + E.fmt(depV), shopAt.x, shopAt.y + 1.1, shopAt.z); depV = 0; depT = 0.35; } if (home) collector.fan.userData.v = 16; } else if (!near) depN = 0;
   const bl = E.lv(S, 'rayon'); if (bl && S.bag >= E.bagCap(S) * 0.995 && !beam.cd && !near) { const v = sell(S.bagV); S.bag = S.bagV = 0; beam.cd = E.beamCd(bl); beamAt(P.x, P.y, P.z); pop('+' + E.fmt(v), P.x, P.y + 2.6, P.z); A.play('beam'); }
 }
-let depV = 0, depT = 0; const take = (s, n) => { const g = n * s.rich * E.dustG(S); S.bagV += g; S.mass += g; hit.add(s); };
+let depV = 0, depT = 0; const take = (s, n) => { const g = n * s.rich * E.dustG(S); S.bagV += g; S.mass += g; (gz ? opened : hit).add(s); };
+// Un géant suit la pente moyenne sous lui, assez haut pour que les bosses ne le traversent pas
+let slopeT = 0; function follow(dt) {
+  if ((slopeT -= dt) > 0 && P.ty !== undefined && P.tg === gz) return; slopeT = 0.05; const w = toolW * 14, s = Math.sin(P.a), c = Math.cos(P.a), h = (u, v) => ground.height(P.x + c * u + s * v, P.z - s * u + c * v), A = [[-w, w * 0.7], [0, w * 0.8], [w, w * 0.7], [-w, -w * 0.6], [0, -w * 0.7], [w, -w * 0.6], [-w * 0.5, 0], [w * 0.5, 0], [0, 0]], H = A.map(([u, v]) => h(u, v));
+  const px = clamp((H[0] + H[1] + H[2] - H[3] - H[4] - H[5]) / 3 / (w * 1.37), -0.35, 0.35), rz = clamp((H[2] + H[5] + H[7] - H[0] - H[3] - H[6]) / (w * 5), -0.35, 0.35), k = E.OBJ[S.tool].fly ? 0 : 1, m = H.reduce((a, b) => a + b, 0) / 9; let up = 0; A.forEach(([u, v], i) => { up = Math.max(up, H[i] - m - (rz * u + px * v) * k); });
+  const jump = P.tg !== gz; P.tg = gz; P.ty = m + up * 0.75 + (Math.hypot(P.x, P.z) < w + 6 ? 3 : 0); if (jump) P.y = P.ty; P.px = lerp(P.px || 0, -Math.atan(px) * k, 0.12); P.pz = lerp(P.pz || 0, Math.atan(rz) * k, 0.12);
+}
+// Grand coup d'aspiration de la soucoupe et du vaisseau-mère
+const vac = { t: 0, cd: 0, r: 0, n: 0 }, canVac = () => toolIs(11) || toolIs(14);
+function vacuum() { if (vac.cd > 0 || vac.t > 0) { A.play('no'); return; } if (room() <= 0.01) { A.play('full'); hint('Bac plein : vends avant d’aspirer', 3); return; } vac.t = 2.6; vac.cd = 8; A.play('vac'); view.bump = 0.3; }
+function stepVac(dt, hw) {
+  vac.t -= dt; const k = clamp(1 - vac.t / 2.6, 0, 1); vac.r = hw * (0.9 + 1.1 * k * k * (3 - 2 * k)) + 3 * k; if (++vac.n % 2 && room() > 0) { const got = ground.ring(P.x, P.z, vac.r, take); if (got) { S.bag = Math.min(E.bagCap(S), S.bag + got); S.area += got; dirty = true; } }
+  const c = E.cap(S); let n = 0; for (const o of [...around.loot]) if (o.k >= 1 && o.w <= c && Math.hypot(o.x - P.x, o.z - P.z) < vac.r + o.s * 0.4) { grab(o); if (++n > 3) break; }
+  for (let i = 0; i < 6; i++) { const a = rnd(6.28), d = vac.r * rnd(0.6, 1), x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d, v = 6 + d * 0.5; clod(x, ground.height(x, z) + 0.2, z, Math.cos(a) * v, rnd(2, 6), -Math.sin(a) * v, rnd(0.08, 0.2) * (1 + hw * 0.12), 0, rnd(0.1, 0.4)); if (i < 2) puff(x, ground.height(x, z) + 0.5, z, Math.cos(a) * v * 0.6, 2 + gz * 3, -Math.sin(a) * v * 0.6, 1.4 + hw * 0.2, 0.9, dustC, 0.25); }
+}
+const vortex = () => { if (!canVac() || state !== 'play') return null; const h = (P.fly || 0) * toolW, a = vac.t > 0 ? 1 : 0; if (!a && sweepAmt < 0.08) return null; return { x: P.x, y: P.y - (a ? 1.5 * toolW : 0), z: P.z, r: a ? vac.r : E.width(S) * 0.4, h: h + (a ? 1.5 * toolW : 0) }; };
 function land() {
   const q = E.stomp(E.lv(S, 'semelles')) * (E.OBJ[S.tool].ride ? 1.4 : 1); A.play('land'); view.bump = 0.25; const out = Math.hypot(P.x, P.z) > PAD;
   if (out) for (let i = 0; i < 9; i++) { const a = i * 0.7; puff(P.x + Math.sin(a) * 0.4, P.y + 0.15, P.z + Math.cos(a) * 0.4, Math.sin(a) * 2.6, 0.5, Math.cos(a) * 2.6, 0.9 + q * 0.2, 0.6, dustC, 0.28); }
@@ -266,11 +315,11 @@ function land() {
 let time = 0;
 function draw(dt) {
   time += dt; const t = E.OBJ[S.tool], m = t.m, run = clamp(P.v / 4, 0, 1), ph = P.ph * 2.6;
-  rig.position.set(P.x, P.y, P.z); rig.rotation.set(0, P.a, 0); { const e = 0.9; if (t.ride && !P.air) { const f = ground.height(P.x + Math.sin(P.a) * e, P.z + Math.cos(P.a) * e) - ground.height(P.x - Math.sin(P.a) * e, P.z - Math.cos(P.a) * e); rig.rotation.x = -Math.atan2(f, 2 * e) * 0.7; } rig.rotation.z = P.lean; } P.fly = lerp(P.fly || 0, t.fly ? 1.15 + Math.sin(time * 2.2) * 0.12 : 0, 1 - Math.exp(-dt * 5)); rig.position.y += P.fly * (m === 11 ? toolW : 1);
-  const ride = m === 6, surf = m === 12, a = astro; a.g.position.set(0, ride ? 0.48 : surf ? 0.56 * toolW : m === 11 ? 0.72 * toolW : Math.abs(Math.sin(ph)) * 0.1 * run, ride ? -0.42 : surf ? -0.45 * toolW : 0); a.g.rotation.y = surf ? 0.9 : 0; a.g.scale.setScalar(m === 11 ? Math.min(1, toolW) * 0.92 : 1); a.body.rotation.x = ride ? 0.32 : (P.air ? 0.1 : run * 0.16 + (m < 2 ? 0.14 : 0)); a.head.rotation.x = -a.body.rotation.x * 0.7;
-  a.legs.forEach((l, i) => { l.rotation.x = ride ? -1.35 : t.fly ? 0 : P.air ? (i ? -0.7 : 0.35) : Math.sin(ph + i * Math.PI) * 0.75 * run; l.rotation.z = ride || surf ? (i ? 0.25 : -0.25) : 0; });
+  rig.position.set(P.x, P.y, P.z); rig.rotation.set(0, P.a, 0); { const e = 0.9; if (t.ride && !P.air) { const f = ground.height(P.x + Math.sin(P.a) * e, P.z + Math.cos(P.a) * e) - ground.height(P.x - Math.sin(P.a) * e, P.z - Math.cos(P.a) * e); rig.rotation.x = -Math.atan2(f, 2 * e) * 0.7; } rig.rotation.z = P.lean; } P.fly = lerp(P.fly || 0, t.fly ? (gz ? 5.6 + Math.sin(time * 1.2) * 0.25 : 1.15 + Math.sin(time * 2.2) * 0.12) * (1 + (vac.t > 0 ? 0.35 : 0)) : 0, 1 - Math.exp(-dt * 5)); rig.position.y += P.fly * (m === 11 || gz ? toolW : 1); if (gz) rig.rotation.set(P.px || 0, P.a, (P.pz || 0) + P.lean * 0.4);
+  const ride = m === 6, surf = m === 12, a = astro; a.g.position.set(0, ride ? 0.48 : surf ? 0.56 * toolW : m === 11 ? 0.72 * toolW : Math.abs(Math.sin(ph)) * 0.1 * run, ride ? -0.42 : surf ? -0.45 * toolW : 0); a.g.rotation.y = surf ? 0.9 : 0; a.g.scale.setScalar(m === 11 ? Math.min(1, toolW) * 0.92 : 1); if (gz) { a.g.position.set(...tool.seat); a.g.scale.setScalar(1.25 * toolW ** 0.8); } a.body.rotation.x = ride ? 0.32 : (P.air ? 0.1 : run * 0.16 + (m < 2 ? 0.14 : 0)); a.head.rotation.x = -a.body.rotation.x * 0.7;
+  a.legs.forEach((l, i) => { l.rotation.x = ride ? -1.35 : t.fly || gz ? 0 : P.air ? (i ? -0.7 : 0.35) : Math.sin(ph + i * Math.PI) * 0.75 * run; l.rotation.z = ride || surf ? (i ? 0.25 : -0.25) : 0; });
   const osc = m < 4 ? Math.sin(time * (m < 2 ? 17 : 9)) * run * (P.air ? 0 : 1) : 0; tool.head.position.x = m < 2 ? osc * 0.17 : 0; tool.head.position.z = m === 2 || m === 3 ? osc * 0.12 : 0; tool.head.position.y = P.air && !t.ride ? 0.25 : 0;
-  if (tool.hands) a.arms.forEach((m, i) => { const h = tool.hands, x = h[i ? 0 : 3] + tool.head.position.x * 0.5, y = h[i ? 1 : 4] - a.g.position.y + tool.head.position.y, z = h[i ? 2 : 5] - a.g.position.z + tool.head.position.z; a.body.updateMatrix(); _a.set(x, y, z).applyMatrix4(_m.copy(a.body.matrix).invert()).sub(m.position); const L = _a.length(); m.quaternion.setFromUnitVectors(_b.set(0, -1, 0), _a.multiplyScalar(1 / L)); m.scale.y = clamp(L / 0.54, 0.75, 1.3); }); else if (t.fly) a.arms.forEach((q, i) => { q.quaternion.setFromEuler(_e.set(0, 0, (i ? 1 : -1) * (surf ? 1.1 + Math.sin(time * 3 + i) * 0.12 : 0.25))); q.scale.y = 1; }); station.ring.material.color.setScalar(0.8 + Math.sin(time * 4) * 0.2);
+  if (tool.hands) a.arms.forEach((m, i) => { const h = tool.hands, x = h[i ? 0 : 3] + tool.head.position.x * 0.5, y = h[i ? 1 : 4] - a.g.position.y + tool.head.position.y, z = h[i ? 2 : 5] - a.g.position.z + tool.head.position.z; a.body.updateMatrix(); _a.set(x, y, z).applyMatrix4(_m.copy(a.body.matrix).invert()).sub(m.position); const L = _a.length(); m.quaternion.setFromUnitVectors(_b.set(0, -1, 0), _a.multiplyScalar(1 / L)); m.scale.y = clamp(L / 0.54, 0.75, 1.3); }); else if (t.fly || gz) a.arms.forEach((q, i) => { q.quaternion.setFromEuler(_e.set(0, 0, (i ? 1 : -1) * (surf ? 1.1 + Math.sin(time * 3 + i) * 0.12 : 0.25))); q.scale.y = 1; }); station.ring.material.color.setScalar(0.8 + Math.sin(time * 4) * 0.2);
   for (const s of tool.spin) s.rotation[s.userData.ax] += s.userData.v * dt * (s.userData.v > 0 && s.userData.v < 14 ? 0.15 + run : run * 1.2);
   // base et machines
   const f = collector.fan; f.userData.v = lerp(f.userData.v || 1.5, 1.5, dt * 1.5); f.rotation.y += f.userData.v * dt; const busy = items.length ? 1 : 0.15;
@@ -278,13 +327,13 @@ function draw(dt) {
   machines.forEach((m, i) => { if (!m) return; if (m.pop < 1) { m.pop = Math.min(1, m.pop + dt * 1.8); const k = m.pop - 1; m.g.scale.setScalar(Math.max(0.01, 1 + 2.7 * k * k * k + 1.7 * k * k)); } for (const c of m.m.children) { const u = c.userData; if (u.v) c.rotation.z += u.v * dt * busy; if (u.v2) { c.rotation.y += u.v2 * dt * (0.3 + busy); } if (u.press) c.position.y = 1.72 + Math.abs(Math.sin(time * 4)) * 0.55 * busy; if (u.sway) c.rotation.y = Math.sin(time * 2.2) * 0.7 * busy; } if (i === 1 && G.t > 1 && Math.random() < dt * 3) puff(m.g.position.x + 0.2, 4, M.BELT.z, 0.1, 0.8, 0, 0.7, 1.4, CONF[3], 0.16); });
   goodsB.forEach(b => b.begin()); for (const o of items) { if (o.y > 45) continue; const pin = o.y > 0; goodsB[o.s].add(mat(pin ? M.BELT.x1 + 0.4 : o.x, M.BELT.y + 0.26 + o.y, M.BELT.z, pin ? o.y : 0.4, 1 + o.w * 0.5)); } goodsB.forEach(b => b.end());
   clodB.begin(); for (const c of clods) clodB.add(mat(c.x, c.y, c.z, c.a, c.s, c.a * 0.7)); clodB.end();
-  drawLoot(); fleet.draw(dt);
-  relayB.begin(); relayG.begin(); for (const o of around.relays) { o.k = Math.min(1, o.k + dt * 1.6); const q = o.k - 1, m = mat(o.x, o.y - 0.17 - curve(Math.hypot(o.x - P.x, o.z - P.z)), o.z, 0, Math.max(0.01, 1 + 2.7 * q * q * q + 1.7 * q * q)); relayB.add(m); relayG.add(m); } relayB.end(); relayG.end();
+  drawLoot(); fleet.draw(dt); autos.draw();
+  relayB.begin(); relayG.begin(); for (const o of around.relays) { o.k = Math.min(1, o.k + dt * 1.6); const q = o.k - 1, m = mat(o.x, o.y - 0.17 - curve(Math.hypot(o.x - P.x, o.z - P.z)), o.z, 0, (o.s || 1) * Math.max(0.01, 1 + 2.7 * q * q * q + 1.7 * q * q)); relayB.add(m); relayG.add(m); } relayB.end(); relayG.end();
   wreckB.forEach(b => b.begin()); pillars.begin(); for (const w of around.wrecks) if (!w.got) { const y = w.y - curve(Math.hypot(w.x - P.x, w.z - P.z)); wreckB[w.kind].add(mat(w.x, y - 0.12, w.z, w.a)); pillars.add(mat(w.x, y, w.z, 0, 1 + Math.sin(time * 3 + w.a) * 0.15)); } wreckB.forEach(b => b.end()); pillars.end(); { const d = Math.hypot(P.x, P.z); base.position.y = -curve(d); base.visible = d < 330; }
   shipB.begin(); for (const s of ships) { const k = s.t; shipB.add(mat(lerp(s.x, s.o.x, k), lerp(s.y, s.o.y, k) + Math.sin(k * Math.PI) * (4 + s.d * 0.12), lerp(s.z, s.o.z, k), k * 9, 1.3, k * 7)); } shipB.end(); drawBots(dt);
   // flèche : vers le collecteur, ou vers la dernière poussière
-  if ((nearT -= dt) < 0) { nearT = 0.4; const s = ground.isDone(...cur) ? null : ground.sector(...cur); target = state !== 'play' ? null : room() <= 0.01 && beamWait() ? nearestShop(P.x, P.z) : s && 1 - s.left / s.total > 0.8 && ground.dust(tip.x, tip.z) < 0.4 ? ground.nearest(cur[0], cur[1], P.x, P.z, 0.12) : null; ground.u.uSec.value.set(cur[0] * E.SEC, cur[1] * E.SEC, E.SEC / 2, s ? 1 : 0); }
-  arrow.visible = !!target && state === 'play' && Math.hypot(P.x - target.x, P.z - target.z) > 4; if (arrow.visible) { const an = Math.atan2(target.x - P.x, target.z - P.z), q = 1.7 + (t.r || 0) * 1.6 + Math.sin(time * 6) * 0.12; arrow.position.set(P.x + Math.sin(an) * q, P.y + 0.5, P.z + Math.cos(an) * q); arrow.rotation.y = an; arrow.scale.setScalar(1 + (t.r || 0) * 0.6); }
+  if ((nearT -= dt) < 0) { nearT = 0.4; const s = ground.isDone(...cur) ? null : ground.sector(...cur); target = state !== 'play' ? null : room() <= 0.01 && beamWait() ? nearestShop(P.x, P.z) : s && 1 - s.left / s.total > 0.8 && ground.dust(tip.x, tip.z) < 0.4 ? ground.nearest(cur[0], cur[1], P.x, P.z, 0.12) : null; ground.u.uSec.value.set(cur[0] * E.SEC, cur[1] * E.SEC, E.SEC / 2, s && !gz ? 1 : 0); }
+  arrow.visible = !!target && !gz && state === 'play' && Math.hypot(P.x - target.x, P.z - target.z) > 4; if (arrow.visible) { const an = Math.atan2(target.x - P.x, target.z - P.z), q = 1.7 + (t.r || 0) * 1.6 + Math.sin(time * 6) * 0.12; arrow.position.set(P.x + Math.sin(an) * q, P.y + 0.5, P.z + Math.cos(an) * q); arrow.rotation.y = an; arrow.scale.setScalar(1 + (t.r || 0) * 0.6); }
   drawCam(dt); ground.u.uTime.value = time; if (++frameN % 5 === 0) ground.flush();
 }
 const beamWait = () => !E.lv(S, 'rayon') || beam.cd > 1.5; let frameN = 0;
@@ -293,12 +342,12 @@ function drawCam(dt) {
   if (fp && !title) { const y = P.y + 1.72 + Math.abs(Math.sin(P.ph * 2.6)) * 0.05 - view.bump, pt = clamp(view.pitch - 0.02, -0.3, 1.1); cam.position.set(P.x + Math.sin(P.a) * 0.12, y, P.z + Math.cos(P.a) * 0.12); _a.set(P.x + Math.sin(view.yaw) * Math.cos(pt) * 5, y - Math.sin(pt) * 5, P.z + Math.cos(view.yaw) * Math.cos(pt) * 5); setFov(port ? 78 : 64); }
   else {
     view.near = lerp(view.near, Math.hypot(P.x, P.z) < 11 ? 1 : 0, 1 - Math.exp(-dt * 2)); // vue plus haute près de la base, pour voir par-dessus les machines
-    view.dist = lerp(view.dist, title ? 5.2 : t.cam * view.zoom * (port ? 1 : 0.86), 1 - Math.exp(-dt * 2.5)); const d = view.dist, pt = title ? 0.05 : clamp(view.pitch + view.near * 0.24, 0.08, 1.25), yaw = title ? 2.75 + Math.sin(time * 0.2) * 0.12 : view.yaw, x = P.x - Math.sin(yaw) * Math.cos(pt) * d, z = P.z - Math.cos(yaw) * Math.cos(pt) * d;
-    const y = Math.max(P.y + 1.3 + Math.sin(pt) * d, ground.height(x, z) + 0.7); cam.position.set(x, y - view.bump, z); const ah = title ? 0 : d * 0.16; _a.set(P.x + Math.sin(yaw) * ah, P.y + (title ? 1.75 : 1.3 + d * 0.06), P.z + Math.cos(yaw) * ah); setFov(port ? 62 : 50);
+    view.dist = lerp(view.dist, title ? 5.2 : t.cam * view.zoom * (port ? 1 : 0.86), 1 - Math.exp(-dt * 2.5)); const d = view.dist, far = !title && gz ? clamp(gz * 32 * 3.6 + 120, 372, 1500) : 372, bk = !title && gz ? 1 + Math.max(0, gz - 1) * 0.32 : 1; view.far = lerp(view.far || 372, far, 1 - Math.exp(-dt * 2.5)); if (Math.abs(view.far - far) < 1) view.far = far; ground.view(view.far, lerp(bend.k, bk, 1 - Math.exp(-dt * 2.5))); { const n = clamp(d * 0.012, 0.25, 12), f = Math.max(1200, d + view.far * 1.6); if (Math.abs(cam.near - n) > n * 0.05 || Math.abs(cam.far - f) > 40) { cam.near = n; cam.far = f; cam.updateProjectionMatrix(); } } const pt = title ? 0.05 : clamp(view.pitch + view.near * (gz ? 0 : 0.24) + (gz ? (t.fly ? 0.2 : 0.36) : 0), 0.08, 1.25), yaw = title ? 2.75 + Math.sin(time * 0.2) * 0.12 : view.yaw, x = P.x - Math.sin(yaw) * Math.cos(pt) * d, z = P.z - Math.cos(yaw) * Math.cos(pt) * d;
+    const y = Math.max(P.y + 1.3 + Math.sin(pt) * d, ground.height(x, z) + 0.7); cam.position.set(x, y - view.bump, z); const ah = title ? 0 : d * (gz ? 0.26 : 0.16); _a.set(P.x + Math.sin(yaw) * ah, P.y + (title ? 1.75 : 1.3 + d * 0.06), P.z + Math.cos(yaw) * ah); setFov(port ? 62 : 50);
   }
   cam.lookAt(_a); { const wx = wall.position.x, wz = wall.position.z, ax = cam.position.x - P.x, az = cam.position.z - P.z, u = clamp(((wx - P.x) * ax + (wz - P.z) * az) / (ax * ax + az * az || 1), 0, 1); wall.visible = fp || u === 0 || Math.hypot(P.x + ax * u - wx, P.z + az * u - wz) > 2; } // le mur s'efface s'il cache l'astronaute
   stars.position.copy(cam.position); const q = Math.max(11, t.cam * 1.25) * (Q.post ? 1.35 : 1), ax = P.x + Math.sin(view.yaw) * q * 0.35, az = P.z + Math.cos(view.yaw) * q * 0.35, sc = sun.shadow.camera, tx = q * 2 / (Q.sh || 1024) * 4, sx = Math.round(ax / tx) * tx, sz = Math.round(az / tx) * tx;
-  if (sc.right !== q) { Object.assign(sc, { left: -q, right: q, top: q, bottom: -q, near: 1, far: 130 }); sc.updateProjectionMatrix(); } sun.target.position.set(sx, 0, sz); sun.position.set(sx, 0, sz).addScaledVector(sunDir, 60);
+  if (sc.right !== q) { Object.assign(sc, { left: -q, right: q, top: q, bottom: -q, near: 1, far: 130 + (gz ? q * 3 : 0) }); sun.shadow.normalBias = gz ? 0.035 * q / 30 : 0.035; sc.updateProjectionMatrix(); } sun.target.position.set(sx, 0, sz); sun.position.set(sx, 0, sz).addScaledVector(sunDir, 60 + (gz ? q * 1.5 : 0));
 }
 function setFov(f) { if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } }
 
@@ -311,7 +360,7 @@ function goal() {
   if (full && beamWait()) return ['Bac plein ! Suis la flèche pour vendre', 1]; if (!(S.tuto & 1)) return ['Avance dans la poussière, ça frotte tout seul']; if (!(S.tuto & 2) && S.bag > E.bagCap(S) * 0.5) return ['Remplis ton bac, puis vends au collecteur'];
   if (S.best === 0 && S.money >= E.OBJ[1].cost) return ['Ouvre « Objets » : ta première vraie brosse !']; if (S.best >= 1 && !(S.tuto & 4)) return ['Essaie de sauter : ici tu pèses 6 fois moins']; if (fleet.tow) return ['Marche jusqu’à la base, le tapis se déroule derrière toi']; if (S.best >= 1 && !(S.tuto & 128) && upsReady() > 0) return ['Va à la station de la base : tu peux payer une amélioration']; if (S.best >= 1 && !(S.tuto & 64)) return ['Passe sur les petits objets : tu les ramasses s’ils sont assez légers'];
   if (fleet.left() > 0 && !fleet.docks.length) return [Math.hypot(P.x, P.z) > 14 ? 'Appuie sur « Poser un robot » : il nettoiera ce secteur tout seul' : 'Éloigne-toi de la base, puis « Poser un robot »']; if (fleet.docks.length && !(S.tuto & 32) && fleet.docks.some(d => d.m > 60)) return ['Relie la station de ton robot : « Tirer le tapis », puis marche jusqu’à la base'];
-  if (S.done && !(S.tuto & 8)) return ['Va où tu veux : plus c’est loin, plus la poussière est riche']; if (S.done > 1 && !(S.tuto & 16)) return ['Touche la petite carte pour te téléporter']; if (s && 1 - s.left / s.total > 0.8) return ['Presque nickel : finis ce secteur']; return [''];
+  if (S.done && !(S.tuto & 8)) return ['Va où tu veux : plus c’est loin, plus la poussière est riche']; if (S.done > 1 && !(S.tuto & 16)) return ['Touche la petite carte pour te téléporter']; if (canVac() && !(S.tuto & 256)) return ['Appuie sur « Aspirer » : la soucoupe avale tout autour d’elle']; if (!gz && s && 1 - s.left / s.total > 0.8) return ['Presque nickel : finis ce secteur']; return [''];
 }
 function hud(dt) {
   tipT -= dt; if (banT > 0 && (banT -= dt) <= 0) $('ban').classList.remove('on'); const d = S.money - shown; if (Math.abs(d) > 0.5) shown += d * Math.min(1, dt * 9); else shown = S.money; if ((hudT -= dt) > 0) return; hudT = 0.08; put('money', E.fmt(shown + 0.01));
@@ -322,13 +371,13 @@ function hud(dt) {
 }
 const pct2 = q => (q >= 1 ? '100 %' : `${(Math.floor(q * 10000) / 100).toFixed(2).replace('.', ',')} %`);
 // Boutons qui dépendent de l'endroit : station, robot à poser, tapis à tirer
-let acts = [], actKey = ''; const atStation = () => Math.hypot(P.x, P.z) < 7.5 + (E.OBJ[S.tool].r || 0.4) || around.relays.some(o => Math.hypot(o.x - P.x, o.z - P.z) < 3.4 + (E.OBJ[S.tool].r || 0.4));
-function drawActs() { acts = state !== 'play' || paused ? [] : [...(atStation() && !fleet.tow ? [['Améliorations', () => { if (tab === 'objets') tab = 'combi'; panel('store', true); }, upsReady()]] : []), ...fleet.actions()].slice(0, 3); const k = acts.map(a => a[0] + (a[2] || '')).join('|'); if (k === actKey) return; actKey = k; $('ctx').replaceChildren(...acts.map(([t, f, n], i) => { const b = document.createElement('button'); b.textContent = t; if (n) b.append(Object.assign(document.createElement('i'), { textContent: n })); const h = document.createElement('kbd'); h.textContent = 'EFG'[i]; b.prepend(h); b.onclick = () => { A.unlock(); f(); actKey = ''; }; return b; })); }
+let acts = [], actKey = ''; const atStation = () => Math.hypot(P.x, P.z) < 7.5 + rad() || around.relays.some(o => Math.hypot(o.x - P.x, o.z - P.z) < 3.4 + rad());
+function drawActs() { acts = state !== 'play' || paused ? [] : [...(canVac() ? [['Aspirer', () => { S.tuto |= 256; vacuum(); }, Math.max(0, Math.ceil(vac.cd))]] : []), ...(atStation() && !fleet.tow ? [['Améliorations', () => { if (tab === 'objets') tab = 'combi'; panel('store', true); }, upsReady()]] : []), ...fleet.actions()].slice(0, 3); const k = acts.map(a => a[0] + (a[2] || '')).join('|'); if (k === actKey) return; actKey = k; $('ctx').replaceChildren(...acts.map(([t, f, n], i) => { const b = document.createElement('button'); b.textContent = t; if (n) b.append(Object.assign(document.createElement('i'), { textContent: n })); const h = document.createElement('kbd'); h.textContent = 'EFG'[i]; b.prepend(h); b.onclick = () => { A.unlock(); f(); actKey = ''; }; return b; })); }
 function drawMini() { // les 112 m autour du joueur
-  const px = mapI.data, d = ground.ctex.image.data, f = ground.far.tex.image.data, X = Math.round(P.x) - 56, Z = Math.round(P.z) - 56;
-  for (let j = 0; j < 112; j++) for (let i = 0; i < 112; i++) { const x = X + i, z = Z + j, o = (j * 112 + i) * 4, q = d[(z & 127) * 128 + (x & 127)] / 255, c = (((z >> 2) & 255) * 256 + ((x >> 2) & 255)) * 4, e = ((x + 16) & 31) === 0 || ((z + 16) & 31) === 0 ? 0.82 : 1; for (let k = 0; k < 3; k++) px[o + k] = (250 * (1 - q) + (40 + f[c + k] * 0.62) * q) * e; px[o + 3] = 255; }
-  mapX.putImageData(mapI, 0, 0); const dot = (x, z, r, c, stick) => { let a = x - P.x, b = z - P.z; const m = Math.hypot(a, b); if (m > 50) { if (!stick) return; a *= 49 / m; b *= 49 / m; } mapX.fillStyle = c; mapX.beginPath(); mapX.arc(56 + a, 56 + b, r, 0, 7); mapX.fill(); };
-  for (const o of around.relays) dot(o.x, o.z, 3, '#17a583'); for (const w of around.wrecks) if (!w.got) dot(w.x, w.z, 4.5, '#ffb300'); mapX.lineWidth = 2.5; mapX.strokeStyle = '#ff5a48'; for (const d of fleet.docks) { if (d.p.length) { mapX.beginPath(); mapX.moveTo(56 + d.x - P.x, 56 + d.z - P.z); for (const [a, b] of d.p) mapX.lineTo(56 + a - P.x, 56 + b - P.z); mapX.stroke(); } dot(d.x, d.z, 3.6, '#171929'); dot(d.bot.x, d.bot.z, 2.8, '#2f6bff'); } for (const b of bots) dot(b.x, b.z, 2.6, '#0d7f64'); dot(0, 0, 6, '#ff5a48', 1); marker(mapX, 56, 56, 1);
+  const px = mapI.data, d = ground.ctex.image.data, f = ground.far.tex.image.data, mk = gz ? Math.min(6, Math.ceil(gz) + 1) : 1, X = Math.round(P.x) - 56 * mk, Z = Math.round(P.z) - 56 * mk;
+  for (let j = 0; j < 112; j++) for (let i = 0; i < 112; i++) { const x = X + i * mk, z = Z + j * mk, o = (j * 112 + i) * 4, c = (((z >> 2) & 255) * 256 + ((x >> 2) & 255)) * 4, q = (gz ? f[c + 3] : d[(z & 127) * 128 + (x & 127)]) / 255, e = ((x + 16) & 31) < mk || ((z + 16) & 31) < mk ? 0.82 : 1; for (let k = 0; k < 3; k++) px[o + k] = (250 * (1 - q) + (40 + f[c + k] * 0.62) * q) * e; px[o + 3] = 255; }
+  mapX.putImageData(mapI, 0, 0); const dot = (x, z, r, c, stick) => { let a = (x - P.x) / mk, b = (z - P.z) / mk; const m = Math.hypot(a, b); if (m > 50) { if (!stick) return; a *= 49 / m; b *= 49 / m; } mapX.fillStyle = c; mapX.beginPath(); mapX.arc(56 + a, 56 + b, r, 0, 7); mapX.fill(); };
+  for (const o of around.relays) dot(o.x, o.z, 3, '#17a583'); for (const w of around.wrecks) if (!w.got) dot(w.x, w.z, 4.5, '#ffb300'); mapX.lineWidth = 2.5; mapX.strokeStyle = '#ff5a48'; for (const d of fleet.docks) { if (d.p.length) { mapX.beginPath(); mapX.moveTo(56 + (d.x - P.x) / mk, 56 + (d.z - P.z) / mk); for (const [a, b] of d.p) mapX.lineTo(56 + (a - P.x) / mk, 56 + (b - P.z) / mk); mapX.stroke(); } dot(d.x, d.z, 3.6, '#171929'); dot(d.bot.x, d.bot.z, 2.8, '#2f6bff'); } for (const b of bots) dot(b.x, b.z, 2.6, '#0d7f64'); for (const u of autos.list) dot(u.x, u.z, 3, '#8a3ffc'); dot(0, 0, 6, '#ff5a48', 1); marker(mapX, 56, 56, 1);
 }
 function marker(x, a, b, k) { x.save(); x.translate(a, b); x.rotate(-P.a + Math.PI); for (const [c, t, w, h] of [['#171929', 11, 8, 8], ['#ffd34d', 7, 5, 5.5]]) { x.fillStyle = c; x.beginPath(); x.moveTo(0, -t * k); x.lineTo(w * k, h * k); x.lineTo(-w * k, h * k); x.fill(); } x.restore(); }
 $('kg').after(Object.assign(document.createElement('div'), { id: 'cap', style: 'font-size:14px' }));
@@ -354,7 +403,7 @@ function row({ img, svg, name, desc, stat, btn, dis, on, act, hid }) {
   e.append(i, d); if (btn) { const k = document.createElement('button'); k.textContent = btn; k.disabled = !!dis; if (on) k.className = 'on'; if (act) k.onclick = act; e.append(k); } else e.append(document.createElement('span')); return e;
 }
 const note = (t, c = '') => Object.assign(document.createElement('p'), { className: 'note ' + c, textContent: t }), pairModel = ([a, b]) => { const g = new T.Group(); if (a) g.add(new T.Mesh(a, M.mats.main)); if (b) g.add(new T.Mesh(b, M.mats.glow)); return g; }, puckModel = () => pairModel(puck());
-const objThumb = i => { const o = E.OBJ[i]; if (o.kind === 'robot') return thumb('puck', puckModel); if (o.kind === 'drone') return thumb('drone', () => pairModel(drone())); return thumb('o' + i, () => { const g = new T.Group(); g.add(M.makeTool(o.m, 1, o.pal).g); if (o.m === 6) { const a = M.makeAstro(); a.g.position.set(0, 0.48, -0.42); a.legs.forEach(l => { l.rotation.x = -1.35; }); a.arms.forEach(l => { l.rotation.x = -1.2; }); g.add(a.g); } return g; }); };
+const AUTOS = { moiss: harvester, cyclone: turbine, sat: satellite }, objThumb = i => { const o = E.OBJ[i]; if (o.kind === 'robot') return thumb('puck', puckModel); if (o.kind === 'drone') return thumb('drone', () => pairModel(drone())); return thumb('o' + i, () => { const g = new T.Group(); g.add(makeAny(o.m, 1, o.pal).g); if (o.m === 6) { const a = M.makeAstro(); a.g.position.set(0, 0.48, -0.42); a.legs.forEach(l => { l.rotation.x = -1.35; }); a.arms.forEach(l => { l.rotation.x = -1.2; }); g.add(a.g); } return g; }); };
 function pay(c, f) { if (S.money < c) { A.play('no'); return; } S.money -= c; shown = S.money; f(); A.play('buy'); dirty = true; save(false); drawShop(); }
 const dec = v => v.toFixed(1).replace('.', ',');
 function drawShop() {
@@ -362,11 +411,11 @@ function drawShop() {
   const here = tab === 'objets' || atStation(); if (!here) L.push(note('Ces améliorations se paient à la station de la base, ou au relais d’un secteur propre.', 'far'));
   if (tab === 'objets') {
     const h = document.createElement('div'); h.className = 'tot'; h.innerHTML = `<b></b><span></span><div><i></i></div><small></small>`; h.children[0].textContent = pct2(E.progress(S)); h.children[1].textContent = `${E.full(S.mass)} g ramassés, ${S.loot} objets`; h.querySelector('i').style.width = Math.max(0.4, E.progress(S) * 100) + '%'; h.children[3].textContent = `Objectif : ${E.full(E.GOAL)} g. La barre compte les zéros : chaque zéro de plus la fait avancer d’autant.`; L.push(h);
-    const card = i => { const o = E.OBJ[i], hold = o.w, own = i <= S.best, next = i === S.best + 1; return row({ img: own || next ? objThumb(i) : 0, hid: !own && !next, name: own || next ? o.n : '???', desc: own || next ? o.d : `Objet ${i + 1} sur ${E.OBJ.length}`, stat: [own ? '' : `Soulève ${E.kg(E.CAP[i])}`, hold ? `${dec(o.w * (1 + 0.06 * E.lv(S, 'poils')))} m de large` : ''].filter(Boolean).join(', '), btn: own ? (i === S.tool ? 'En main' : 'Prendre') : next ? E.fmt(o.cost) : '', on: own, dis: own ? i === S.tool : S.money < o.cost, act: () => (own ? (S.tool = i, equip(), A.play('tick', 3), save(false), drawShop()) : pay(o.cost, () => { S.best = i; if (hold) S.tool = i; levelUp(); })) }); };
+    const card = i => { const o = E.OBJ[i], hold = o.w, own = i <= S.best, next = i === S.best + 1; return row({ img: own || next ? objThumb(i) : 0, hid: !own && !next, name: own || next ? o.n : '???', desc: own || next ? o.d : `Objet ${i + 1} sur ${E.OBJ.length}`, stat: [own ? '' : `Soulève ${E.kg(E.CAP[i])}`, hold ? (o.size ? `${dec(o.w / E.SEC * E.wide(S, o)).replace(',0', '')} secteur${o.w / E.SEC * E.wide(S, o) >= 2 ? 's' : ''} de large` : `${dec(o.w * E.wide(S, o))} m de large`) : ''].filter(Boolean).join(', '), btn: own ? (i === S.tool ? 'En main' : 'Prendre') : next ? E.fmt(o.cost) : '', on: own, dis: own ? i === S.tool : S.money < o.cost, act: () => (own ? (S.tool = i, equip(), A.play('tick', 3), save(false), drawShop()) : pay(o.cost, () => { S.best = i; if (hold && !(gz && !o.size)) S.tool = i; levelUp(); })) }); };
     for (let i = S.best + 1; i < Math.min(E.OBJ.length, S.best + 4); i++) L.push(card(i)); const mine = []; for (let i = S.best; i >= 0 && mine.length < 14; i--) if (E.OBJ[i].w) mine.push(card(i)); L.push(note(`Objet ${S.best + 1} sur ${E.OBJ.length}. ${fleet.docks.length + fleet.left() ? `${E.stock(S)} robot${E.stock(S) > 1 ? 's' : ''} aspirateur${E.stock(S) > 1 ? 's' : ''}. ` : ''}${E.drones(S) ? `${E.drones(S)} drone${E.drones(S) > 1 ? 's' : ''}. ` : ''}Tes outils et engins\u00a0:`), ...mine);
   }
   else if (tab === 'usine') { L.push(note(`Chaque capsule vendue passe ensuite sur le tapis et rapporte ${E.factory(S) ? `encore ${Math.round(E.factory(S) * 100)}\u00a0% de sa valeur.` : 'une 2e fois. Il te faut une première machine.'}`)); E.MACHINES.forEach((m, i) => { const l = S.mach[m.id] || 0, ok = i === 0 || S.mach[E.MACHINES[i - 1].id], c = E.machCost(m, l); if (!ok && i > 1 && !S.mach[E.MACHINES[i - 2].id]) { L.push(row({ name: '???', desc: 'Prochaine étape de la chaîne', hid: 1 })); return; } L.push(row({ img: thumb('m' + i, () => { const g = M.makeMachine(i).g; g.position.set(0, 0, 0); return g; }), name: m.n + (l ? `, niveau\u00a0${l}` : ''), desc: m.d, stat: `+${Math.round(m.m * 100)}\u00a0% de valeur`, btn: l >= E.MLV ? 'Max' : E.fmt(c), dis: !here || !ok || l >= E.MLV || S.money < c, act: () => pay(c, () => { S.mach[m.id] = l + 1; placeMachines(true); }) })); }); }
-  else for (const u of E.UPS.filter(u => u.tab === tab)) { const l = lvl(u), full = u.max && l >= u.max, c = price(u); L.push(row({ img: u.id === 'robot' ? thumb('bot', spiderModel) : u.id === 'aspi' ? thumb('puck', puckModel) : 0, svg: ICON[u.id], name: u.n + (l ? `, niveau\u00a0${l}` : ''), desc: u.need && S.best < u.need ? 'Il te faut d’abord un drone' : u.t(full ? l : l + 1), btn: full ? 'Max' : E.fmt(c), dis: !here || full || !open(u) || S.money < c, act: () => pay(c, () => { S.up[u.id] = l + 1; S.tuto |= 128; equip(); addBots(); if (u.id === 'aspi') hint('Éloigne-toi de la base et appuie sur « Poser un robot »', 6); }) })); }
+  else for (const u of E.UPS.filter(u => u.tab === tab)) { const l = lvl(u), full = u.max && l >= u.max, c = price(u); L.push(row({ img: u.id === 'robot' ? thumb('bot', spiderModel) : u.id === 'aspi' ? thumb('puck', puckModel) : AUTOS[u.id] ? thumb(u.id, () => pairModel(AUTOS[u.id]())) : 0, svg: ICON[u.id], name: u.n + (l ? `, niveau\u00a0${l}` : ''), desc: u.need && S.best < u.need ? 'Il te faut d’abord un drone' : u.t(full ? l : l + 1), btn: full ? 'Max' : E.fmt(c), dis: !here || full || !open(u) || S.money < c, act: () => pay(c, () => { S.up[u.id] = l + 1; S.tuto |= 128; equip(); addBots(); if (u.id === 'aspi') hint('Éloigne-toi de la base et appuie sur « Poser un robot »', 6); }) })); }
   list.replaceChildren(...L); list.scrollTop = y;
 }
 document.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { tab = b.dataset.t; list.scrollTop = 0; drawShop(); }; });
@@ -388,7 +437,7 @@ function drawAtlas() {
   x.strokeStyle = '#ffb300'; x.lineWidth = 3; for (let r = 1; r <= S.crowns; r++) { box(-r, -r, 2 * r + 1, 0); x.stroke(); }
   x.fillStyle = '#ff5a48'; x.beginPath(); x.arc(X(0), Y(0), q * 0.27, 0, 7); x.fill(); if (at.sel) { x.strokeStyle = '#2fd9b0'; x.lineWidth = 5; box(...at.sel, 1, 0); x.stroke(); } marker(x, X(P.x / E.SEC), Y(P.z / E.SEC), 1.4);
   const s = at.sel, ok = s && ((!s[0] && !s[1]) || ground.isDone(...s)); $('tp').disabled = !ok; $('tp').textContent = !s ? 'Choisis un secteur propre' : ok ? (s[0] || s[1] ? 'Me téléporter ici' : 'Me téléporter à la base') : 'Nettoie-le d’abord';
-  const n = E.ringOf(S.crowns + 1), m = n.filter(o => ground.isDone(...o)).length; $('mi').textContent = `${S.done} secteur${S.done > 1 ? 's' : ''} propre${S.done > 1 ? 's' : ''}. Finis la couronne ${S.crowns + 1} (${m} sur ${n.length}) : tout rapportera ${Math.round((E.CROWN - 1) * 100)}\u00a0% de plus.`;
+  const n = E.ringOf(S.crowns + 1), m = n.filter(o => ground.isDone(...o)).length; $('mi').textContent = `${S.done} secteur${S.done > 1 ? 's' : ''} propre${S.done > 1 ? 's' : ''}. Finis la couronne ${S.crowns + 1} (${m} sur ${n.length}) : tout rapportera ${Math.max(1, Math.round(E.crownGain(S.crowns) * 100))}\u00a0% de plus.`;
 }
 $('map').onclick = () => { if (state !== 'play') return; A.unlock(); S.tuto |= 16; at.x = P.x / E.SEC; at.z = P.z / E.SEC; at.sel = null; panel('atlas', true); drawAtlas(); };
 chart.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, m: 0 }; chart.setPointerCapture(e.pointerId); }); chart.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; at.x -= dx / at.s; at.z -= dy / at.s; drawAtlas(); });
@@ -418,7 +467,7 @@ const key = (e, v) => { const k = KEYS[e.code]; if (!k || paused || ptr) return;
 addEventListener('keydown', e => { if (e.code === 'Escape') { for (const id of ['store', 'set', 'atlas']) if ($(id).classList.contains('show')) panel(id, false); return; } if (state === 'title') { if (e.code === 'Enter' || e.code === 'Space' || KEYS[e.code]) { e.preventDefault(); start(); } return; } if (e.code === 'Space' && !paused && state === 'play') { e.preventDefault(); input.jump = 1; if (!e.repeat) jump(); } else if (e.code === 'KeyM' && state === 'play') { if (paused) panel('atlas', false); else $('map').click(); } else if (e.code === 'KeyB' && state === 'play') { if (!paused) tab = 'objets'; panel('store', !paused); } else if (['KeyE', 'KeyF', 'KeyG'].includes(e.code) && !paused && acts[['KeyE', 'KeyF', 'KeyG'].indexOf(e.code)]) { acts[['KeyE', 'KeyF', 'KeyG'].indexOf(e.code)][1](); actKey = ''; } else key(e, 1); }); addEventListener('keyup', e => { if (e.code === 'Space') input.jump = 0; key(e, 0); }); addEventListener('blur', release);
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
 function start() {
-  if (state !== 'title') return; A.unlock(); state = 'play'; $('title').classList.add('hide'); $('hud').classList.remove('off'); view.yaw = 0; const n = E.lv(S, 'robot') + fleet.docks.length, sec = Math.min(7200, (Date.now() - S.seen) / 1000);
+  if (state !== 'title') return; A.unlock(); state = 'play'; $('title').classList.add('hide'); $('hud').classList.remove('off'); view.yaw = 0; const n = E.lv(S, 'robot') + fleet.docks.length + 3 * autos.list.length, sec = Math.min(7200, (Date.now() - S.seen) / 1000);
   if (/Android/.test(navigator.userAgent) && innerWidth < innerHeight) document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock('landscape')).catch(() => {}); // Android : plein écran à l'horizontale (Safari ne le permet pas)
   if (moved) hint('Nouveau : 147 objets à débloquer, du butin à ramasser et une station d’améliorations à la base', 7);
   if (n && sec > 120 && !moved) { const v = n * 0.09 * E.botV(S) * E.rich(S.crowns + 1) * E.dustG(S) * E.value(S) * sec; earn(v); hint(`Tes robots ont gagné ${E.fmt(v)} pendant ton absence`, 5); }
@@ -456,10 +505,11 @@ $('gdyn').onclick = () => { G.dyn = !G.dyn; dyn = 1; resize(); saveG(); drawSet(
 let sure = 0; $('reset').onclick = () => { if (!sure) { sure = 1; $('reset').textContent = 'Appuie encore pour tout effacer'; setTimeout(() => { sure = 0; $('reset').textContent = 'Tout recommencer'; }, 3000); return; } wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(SOL); } catch {} location.reload(); };
 
 // ===== Départ ===============================================================
-const fleet = makeFleet({ scene, ground, P, mat, beltTex, waves, hit, dustC, sell, pop, puff, clod, hint, banner, grab, save, play: A.play, get S() { return S; }, get around() { return around; }, top: () => E.speed(S), fan() { collector.fan.userData.v = 14; } });
+const ctx = { scene, ground, P, mat, beltTex, waves, hit, dustC, sell, pop, puff, clod, hint, banner, grab, save, play: A.play, get S() { return S; }, get around() { return around; }, top: () => E.speed(S), fan() { collector.fan.userData.v = 14; }, rad, size: () => gz, far: () => (gz ? 130 + gz * 60 : 130), get vortex() { return vortex(); }, ship(x, z, y, n) { if (ships.length > 34) { sell(n); return; } const o = nearestShop(x, z); ships.push({ x, z, y, t: 0, n, o, d: Math.hypot(o.x - x, o.z - z) }); } };
+const fleet = makeFleet(ctx), autos = makeAutos(ctx);
 A.set('fx', G.fx); A.set('mus', G.mus); applyTier(G.q < 0 ? first() : G.q); drawSet(); placeMachines(); if (S.px === undefined || Math.hypot(S.px, S.pz) < 6) place(0, 7.6); else place(S.px, S.pz); addBots(); equip(); shown = S.money; if (S.time > 5) $('go').textContent = 'Continuer';
-setInterval(() => { if (state === 'play' && !paused) save(); }, 8000); addEventListener('pagehide', () => { if (state === 'play') save(); });
+setInterval(() => { if (state === 'play' && !paused) { ground.trim(gz ? 700 : 1500); save(); } }, 8000); addEventListener('pagehide', () => { if (state === 'play') save(); });
 document.addEventListener('visibilitychange', () => { A.suspend(document.hidden); lastT = 0; if (document.hidden && state === 'play') save(); });
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (state === 'play') save(); setTimeout(() => location.reload(), 300); });
-if (location.hash === '#test') window.game = { get S() { return S; }, P, view, input, step, paint, ground, E, G, Q, start, equip, fleet, levelUp, look, addBots, placeMachines, place, teleport, waves, nearestShop, get around() { return around; }, get cur() { return cur; }, applyTier, panel, jump, bots, items, clods, setView, info: R.info, get state() { return state; }, beam, cam, scene, stars, set tab(t) { tab = t; }, save, R };
+if (location.hash === '#test') window.game = { get S() { return S; }, P, view, input, step, paint, ground, E, G, Q, start, equip, fleet, autos, vac, vacuum, opened, levelUp, look, addBots, placeMachines, place, teleport, waves, nearestShop, get around() { return around; }, get cur() { return cur; }, applyTier, panel, jump, bots, items, clods, setView, info: R.info, get state() { return state; }, beam, cam, scene, stars, set tab(t) { tab = t; }, save, R };
 else requestAnimationFrame(frame);
