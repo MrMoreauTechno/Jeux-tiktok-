@@ -4,7 +4,7 @@ import * as J from './jeu.js';
 import { creeScene, court } from './scene.js';
 import { dessine, mix } from './perso.js';
 import { ICONES, image } from './icones.js';
-import { busteP, precharge } from './peintures.js';
+import { busteP, estPeint, precharge } from './peintures.js';
 import * as M from './mods.js';
 import * as A from './audio.js';
 
@@ -26,7 +26,7 @@ function portrait(L, enfant) { // buste dessiné une fois par personnage
   G.addColorStop(0, mix(k, '#2b1d3a', .35)); G.addColorStop(1, mix(k, '#ffffff', .45)); c.fillStyle = G; c.fillRect(0, 0, 420, 540); c.fillStyle = '#ffffff26'; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(210, 250); c.arc(210, 250, 520, i * .698, i * .698 + .3); c.fill(); }
   const mod = M.modDe(L);
   if (mod) { const h = Math.min(mod.height, mod.height * .42 + mod.width * .1), e = 436 / h; c.drawImage(mod, 0, 0, mod.width, h, 210 - mod.width * e / 2, 104, mod.width * e, 436); portraits.set(L, t); return t; }
-  if (L.peint) { const im = busteP(L, () => { portraits.delete(L); portraitPret(L); }); if (im) { const h = 560, l = h * im.width / im.height; c.drawImage(im, 210 - l / 2, 104, l, h); } portraits.set(L, t); return t; }
+  if (estPeint(L)) { const im = busteP(L, () => { portraits.delete(L); portraitPret(L); }); if (im) { const h = L.tenue.startsWith('enfant') ? 370 : 560, l = h * im.width / im.height; c.drawImage(im, 210 - l / 2, 104, l, h); } portraits.set(L, t); return t; }
   if (enfant) { c.translate(210, 1150); c.scale(1.62, 1.62); } else { c.translate(210, 1115); c.scale(1.47, 1.47); }
   dessine(c, L, { buste: true }); portraits.set(L, t); if (portraits.size > 60) portraits.delete(portraits.keys().next().value); return t;
 }
@@ -247,5 +247,5 @@ new ResizeObserver(() => scene.taille()).observe($('c')); new ResizeObserver(mes
 scene.taille(); maz(); mesure(); document.fonts?.ready.then(mesure); requestAnimationFrame(boucle);
 if (location.hash.startsWith('#test')) window.TTB = { J, scene, get g() { return g; }, set g(v) { g = v; }, maz, action, agit, raconte };
 
-precharge();
+precharge(g);
 M.chargeMods().then(oui => { if (oui) apresMod(); });

@@ -22,7 +22,44 @@ export const PERSONNAGES = {
   'mineuse-1': { metier: 'mineuse', sp: 'louve', L: { peau: '#f3cba6', poil: '#a9aebf', oeil: '#d0982a', marque: '#f2b632' } },
   'puisatiere-1': { metier: 'puisatiere', sp: 'elfe', L: { peau: '#ffe2cc', poil: '#e8c65a', oeil: '#8a6a3a', marque: '#4a78c0' } }, 'eleveuse-1': { metier: 'eleveuse', sp: 'humaine', L: { peau: '#d8a078', poil: '#6a4028', oeil: '#6b4226', marque: '#b84a44' } }, 'mecano-1': { metier: 'mecano', sp: 'humaine', L: { peau: '#f3cba6', poil: '#26302e', oeil: '#6b4a32', marque: '#e8742a' } },
   'herboriste-1': { metier: 'herboriste', sp: 'alienne', L: { peau: '#9fe3a8', poil: '#f07fa8', oeil: '#d0982a', marque: '#6a8a4a' } }, 'cuisiniere-1': { metier: 'cuisiniere', sp: 'humaine', L: { peau: '#7a4a2e', poil: '#241c20', oeil: '#5a3822', marque: '#c04a58' } }, 'electricienne-1': { metier: 'electricienne', sp: 'chatte', L: { peau: '#f8dcc8', poil: '#a8a6ae', oeil: '#8a6a3a', marque: '#e8b832' } },
+  'boulangere-2': { metier: 'boulangere', sp: 'chatte', L: { peau: '#f8d8bc', poil: '#4a2a22', oeil: '#6b4226', marque: '#7fa8d8' } },
+  'puisatiere-2': { metier: 'puisatiere', sp: 'ondine', L: { peau: '#8fdcd8', poil: '#1f7a7c', oeil: '#2a3a3a', marque: '#4a5a8a' } },
+  'eleveuse-2': { metier: 'eleveuse', sp: 'humaine', L: { peau: '#8f5a38', poil: '#a09aa0', oeil: '#5a3822', marque: '#c84450' } },
+  'herboriste-2': { metier: 'herboriste', sp: 'humaine', L: { peau: '#ecc09a', poil: '#26262e', oeil: '#4a4a50', marque: '#8a8a4a' } },
+  'cuisiniere-2': { metier: 'cuisiniere', sp: 'humaine', L: { peau: '#f3c8a4', poil: '#c0422a', oeil: '#6b4226', marque: '#a03048' } },
+  'electricienne-2': { metier: 'electricienne', sp: 'louve', L: { peau: '#f8dcc8', poil: '#c4c8cc', oeil: '#5a6068', marque: '#e8742a' } },
+  'couturiere-2': { metier: 'couturiere', sp: 'humaine', L: { peau: '#8a5638', poil: '#22242a', oeil: '#4a3226', marque: '#d0a84a' } },
+  'medecin-2': { metier: 'medecin', sp: 'humaine', L: { peau: '#f3d0b0', poil: '#4a2c22', oeil: '#6b4226', marque: '#8a2a40' } },
+  'musicienne-2': { metier: 'musicienne', sp: 'alienne', L: { peau: '#f0a8b8', poil: '#4a2a5a', oeil: '#5a3a3a', marque: '#3a4a8a' } },
+  'exploratrice-2': { metier: 'exploratrice', sp: 'renarde', L: { peau: '#f8d4b8', poil: '#e2702f', oeil: '#a8662a', marque: '#b83048' } },
+  'gardienne-2': { metier: 'gardienne', sp: 'louve', L: { peau: '#f8dcc8', poil: '#a4a8b4', oeil: '#5a5a62', marque: '#4a7a4a' } },
+  'mecano-2': { metier: 'mecano', sp: 'cornue', L: { peau: '#e8b48e', poil: '#22222a', oeil: '#4a4a50', marque: '#4a5a8a' } },
+  'apicultrice-2': { metier: 'apicultrice', sp: 'humaine', L: { peau: '#ecc09a', poil: '#d8a83a', oeil: '#6b4a32', marque: '#e8c65a' } },
+  'patissiere-2': { metier: 'patissiere', sp: 'humaine', L: { peau: '#d8a078', poil: '#f07fa0', oeil: '#6b4a42', marque: '#7fd8c8' } },
+  'bibliothecaire-2': { metier: 'bibliothecaire', sp: 'elfe', L: { peau: '#ffe0cc', poil: '#9a5a30', oeil: '#6b4a42', marque: '#9a2a44' } },
+  'roboticienne-2': { metier: 'roboticienne', sp: 'humaine', L: { peau: '#c98f5f', poil: '#3a2458', oeil: '#6b4226', marque: '#e0c04a' } },
+  'astronome-2': { metier: 'astronome', sp: 'ondine', L: { peau: '#a8d8ec', poil: '#e4e4ea', oeil: '#4a5a6a', marque: '#5a4a9a' } },
+  'alchimiste-2': { metier: 'alchimiste', sp: 'humaine', L: { peau: '#f8d4b8', poil: '#b8502a', oeil: '#8a5a2a', marque: '#2f7a7a' } },
 };
+
+// Enfants : même visage en grandissant quand l'image adulte existe (grand), sinon le dessin aux mêmes couleurs
+const ENFANTS = {
+  'enfant-1': { garcon: true, grand: 'grand-1', L: { peau: '#ffd9b4', poil: '#4a2a22' } }, 'enfant-2': { garcon: false, grand: 'grand-2', L: { peau: '#ffe0cc', poil: '#1f2433' } },
+  'enfant-3': { garcon: true, grand: 'grand-3', L: { peau: '#8a5638', poil: '#3a221c' } }, 'enfant-4': { garcon: false, grand: 'grand-4', L: { peau: '#ffe0cc', poil: '#d8a850' } },
+  'enfant-5': { garcon: true, L: { peau: '#ffd9bc', poil: '#c04a24' } }, 'enfant-6': { garcon: false, L: { peau: '#9a6238', poil: '#33201f' } },
+  'enfant-7': { garcon: true, L: { peau: '#fbd0a8', poil: '#20242c' } }, 'enfant-8': { garcon: false, L: { peau: '#ffdcc0', poil: '#5a4030' } },
+};
+const clair = k => parseInt(k.slice(1, 3), 16) + parseInt(k.slice(3, 5), 16) > 330;
+export function peintEnfant(g, mere, garcon) { // le teint de la mère d'abord, puis l'image la moins portée dans le bunker
+  const vus = g.salles.flatMap(s => s?.p.famille?.enfants.map(e => e.L.peint) || []), nb = k => vus.filter(v => v === k).length, freres = mere.famille?.enfants.map(e => e.L.peint) || [];
+  const note = k => (freres.includes(k) ? 100 : 0) + (clair(ENFANTS[k].L.peau) === clair(mere.L.peau) ? 0 : 5) + nb(k) + Math.random() * .5;
+  const k = Object.keys(ENFANTS).filter(k => ENFANTS[k].garcon === garcon).sort((a, b) => note(a) - note(b))[0];
+  return { ...ENFANTS[k].L, peau2: ENFANTS[k].L.peau, poil2: ENFANTS[k].L.poil, oeil: '#4a3226', peint: k };
+}
+function image(L) { // nom du fichier de ce personnage, ou null s'il garde le dessin
+  const e = ENFANTS[L.peint]; if (e) return L.tenue.startsWith('enfant') ? L.peint : e.grand || null;
+  return PERSONNAGES[L.peint] ? L.peint : null;
+}
 
 /* Objets peints réutilisables, posés par-dessus n'importe quelle salle à chaque palier (niveaux 5, 10 et 20).
    [objet, x, y du bas, hauteur], dans le repère de la salle (330 x 200, sol vers y = 176). */
@@ -48,18 +85,19 @@ export function ameliorations(m, rang) { // liste à dessiner, ou null tant que 
   const l = (PALIERS_PROPRES[m] || PALIERS).slice(0, rang).flat().map(([n, x, y, h]) => ({ n, im: objet(n), x, y, h }));
   return l.every(o => o.im) ? l : null;
 }
-export const persoP = L => modDe(L) || (L.peint && PERSONNAGES[L.peint] ? charge(`img/p-${L.peint}.webp`) : null);
+export const persoP = L => modDe(L) || (image(L) ? charge(`img/p-${image(L)}.webp`) : null);
 export const matiere = n => charge(`img/m-${n}.webp`);
+export const estPeint = L => !!image(L);
 export function busteP(L, pret) { // image du buste, ou null en attendant : pret() est appelé à son arrivée
-  if (!L.peint || !PERSONNAGES[L.peint]) return null;
-  const url = `img/b-${L.peint}.webp`, im = charge(url); if (!im) cache.get(url).addEventListener('load', pret, { once: true });
+  const url = `img/b-${image(L)}.webp`, im = charge(url); if (!im) cache.get(url).addEventListener('load', pret, { once: true });
   return im;
 }
-export function precharge() { SALLES.forEach(salleP); matiere('roche'); matiere('beton'); for (const p in PERSONNAGES) charge(`img/p-${p}.webp`); for (const o of ['lampe', 'caisse', 'tonneau']) objet(o); }
+export function precharge(g) { for (const s of g.salles) if (s) persoP(s.p.L); SALLES.forEach(salleP); matiere('roche'); matiere('beton');  for (const o of ['lampe', 'caisse', 'tonneau']) objet(o); }
 /* Une habitante peinte est unique dans le bunker : la suivante du même métier garde le dessin, pour ne jamais croiser sa jumelle. */
 const libres = (g, metier) => { const prises = new Set(g.salles.map(s => s?.p.L.peint)); return Object.keys(PERSONNAGES).filter(k => PERSONNAGES[k].metier === metier && !prises.has(k)); };
 export const peinteLibre = (g, metier) => { const l = libres(g, metier); return l[Math.random() * l.length | 0]; };
 export function adopte(g) { // anciennes parties : une habitante du même métier et de la même espèce prend son image
   for (const s of g.salles) if (s && !s.p.L.peint) { const k = libres(g, s.p.metier).find(k => PERSONNAGES[k].sp === s.p.L.sp); if (k) s.p.L = { ...s.p.L, ...PERSONNAGES[k].L, taille: 1, largeur: 1, peint: k }; }
+  for (const s of g.salles) for (const e of s?.p.famille?.enfants || []) if (!e.L.peint) e.L = { ...e.L, ...peintEnfant(g, s.p, e.garcon) };
   return g;
 }

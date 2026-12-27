@@ -1,6 +1,6 @@
 // Règles du jeu, sans affichage : tout l'état tient dans un objet simple qui se sauvegarde en JSON.
 import { PRODUITS, METIERS, RARETES, ESPECES, CARACTERES, COMBOS, PLANS, domaineDe, PRENOMS, CHAPITRES, objectif } from './data.js';
-import { PERSONNAGES, peinteLibre, adopte } from './peintures.js';
+import { PERSONNAGES, peinteLibre, peintEnfant, adopte } from './peintures.js';
 import { mix, COIFFES, FRANGE_NOMS } from './perso.js';
 
 export const JOUR = 150, NUIT = 105; // durée d'une journée en secondes, et moment où la nuit tombe
@@ -167,7 +167,7 @@ function matin(g, dit) {
     if (f.attente) {
       f.attente = false; const garcon = Math.random() < .5, M = s.p.L, pris = tousEnfants(g).map(e => e.nom), noms = PRENOMS[garcon ? 'garcon' : 'fille'];
       const libres = noms.filter(n => !pris.includes(n));
-      const e = { id: ++g.id, nom: un(libres.length ? libres : noms), garcon, ne: g.jour, role: null, L: { sp: M.sp, peau: Math.random() < .6 ? M.peau : mix(M.peau, g.salles[0]?.p.L.peau || M.peau, .5), peau2: M.peau2, poil: Math.random() < .7 ? M.poil : mix(M.poil, '#5a3a26', .5), poil2: M.poil2, oeil: Math.random() < .5 ? M.oeil : '#4a90d0', marque: M.marque, homme: garcon, jeune: true, coiffe: un(['carre', 'court', 'demi', 'queue']), frange: un(['droite', 'cote', 'meches']), tenue: un(['enfant', 'enfant2']), rousseur: Math.random() < .4 } };
+      const e = { id: ++g.id, nom: un(libres.length ? libres : noms), garcon, ne: g.jour, role: null, L: { sp: M.sp, peau: Math.random() < .6 ? M.peau : mix(M.peau, g.salles[0]?.p.L.peau || M.peau, .5), peau2: M.peau2, poil: Math.random() < .7 ? M.poil : mix(M.poil, '#5a3a26', .5), poil2: M.poil2, oeil: Math.random() < .5 ? M.oeil : '#4a90d0', marque: M.marque, homme: garcon, jeune: true, coiffe: un(['carre', 'court', 'demi', 'queue']), frange: un(['droite', 'cote', 'meches']), tenue: un(['enfant', 'enfant2']), rousseur: Math.random() < .4, ...peintEnfant(g, s.p, garcon) } };
       f.enfants.push(e); change(g); dit('enfant', { i, e, mere: s.p });
     }
     f.enfants.forEach((e, k) => {
